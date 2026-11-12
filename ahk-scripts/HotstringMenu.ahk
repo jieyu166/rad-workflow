@@ -190,6 +190,12 @@ Return
 ; Lung 子選單
 ShowLungSubMenu(text) {  ; 右側 REW 左側 UIO 雙側 BN
     global SelectedMenuText := text
+
+    ; Same lobes again under "&a": output "<lobe> and other lobes" (appended last so existing keys keep their order)
+    for i, lobe in ["righ&t upper lung(RUL)", "right middl&e lung(RML)", "right lo&wer lung(RLL)", "&right lung"
+        , "left &upper lung(LUL)", "left upper lung(LUL) l&ingula", "left l&ower lung(LLL)", "&left lung"
+        , "&both lungs", "both u&pper lungs", "both &middle lungs", "both lower lu&ngs"]
+        Menu, LungSubOther, Add, %lobe%, LungSubOtherHandler
     
     Menu, LungSub, Add, righ&t upper lung(RUL), LungSubHandler
     Menu, LungSub, Add, right middl&e lung(RML), LungSubHandler
@@ -205,9 +211,17 @@ ShowLungSubMenu(text) {  ; 右側 REW 左側 UIO 雙側 BN
     Menu, LungSub, Add, both lower lu&ngs, LungSubHandler
     Menu, LungSub, Add, 右側 TREW 左側 UIOL 雙側 BPMN, LungSubHandler
     Menu, LungSub, Add, _, LungSubHandler
+    Menu, LungSub, Add, &a ... and other lobes, :LungSubOther
     Menu, LungSub, Show
     Menu, LungSub, Delete
+    Menu, LungSubOther, Delete
 }
+
+LungSubOtherHandler:
+    selection := RegExReplace(A_ThisMenuItem, "&", "") . " and other lobes"
+    output := StrReplace(SelectedMenuText, "{LungSel}", selection)
+    SendInput {raw}%output%%A_EndChar%
+Return
 
 LungSubHandler:
     selection := RegExReplace(A_ThisMenuItem, "&", "")

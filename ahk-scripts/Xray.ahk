@@ -108,7 +108,10 @@ HotstringMenuV("A","MenuShortcut2"
     ,"_Mild _scoliosis of thoracolumbar spine, with major and compensatory curvature."
     ,"BRK"
     ,"Mild rotatory asymmetry of the _upper _thoracic _lumbar spine, convex to {LtRt}, measuring _ degree."
-    ,"_Mild _scoliosis of the _upper _thoracic _thoracolumbar _lumbar spine, _, apex at _, convex to {LtRt}, measuring _ degree.")
+    ,"_Mild _scoliosis of the _upper _thoracic _thoracolumbar _lumbar spine, _, apex at _, convex to {LtRt}, measuring _ degree."
+    ,"BRK"
+    ,"Mild kyphosis."
+    ,"Mild _ collapse.")
 return
 
 
@@ -253,6 +256,8 @@ SendInput Normal heart size.`r
 SendInput _Unremarkable bony structure.`r
 return
 
+
+:O:ret;::Retained contrast in bil. urotract.
 
 :O:kub;::
 HotstringMenuV("A","MenuShortcut"

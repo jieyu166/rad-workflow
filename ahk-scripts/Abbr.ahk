@@ -218,5 +218,5 @@ return
 ;============================================================================================
 
 :O:th;::
-HotstringMenuV("A","MenuShortcut","Bilateral thyroid nodules","Suspect bilateral thyroid nodules","Suggest thyroid US follow up.")
+HotstringMenuV("A","MenuShortcut","Bilateral thyroid nodules","Suspect bilateral thyroid nodules","Suggest thyroid US follow up.","Suspect {LtRt} thyroid nodule.")
 return
