@@ -299,17 +299,17 @@ HotstringMenuV("A","MenuShortcut2"
     ,"Mild increased hazy bronchovascular marking over bilateral lung.`r  DDx: _edema, inflammatory process or others."
     ,"Patchy consolidations in {LungSel} , could be pneumonia or others.`r  Occult entities growth can not be excluded."
     ,"Suspect chronic inflammatory/ infection changes or others in both lungs."
-    ,"Reticulations/Infiltrations in both lungs, could be related to emphysema, interstitial lung disease, pulmonary edema or others."
+    ,""
     ,"BRK"
     ,"Fibrocalcified change in both upper lungs, more prominent at {LtRt} side. Suspect old infection/inflammatory changes, eg. old TB or others."
     ,"Fibrocalcified change in both upper lungs, suspect old infection/inflammatory changes, eg. old TB or others."
-    ,"Bilateral apical pleural thickening."
-    ,"Mild pulmonary congestion pattern."
+    ,"Reticulations/Infiltrations in both lungs, could be related to emphysema, interstitial lung disease, pulmonary edema or others."
 	,"RUL paratracheal fullness, could be SVC shadow or other lesion."
-    ,"Emphysematous change of both lungs."
     ,"BRK"
-    ,"{LtRt} pleural effusion or pleural changes."
-    ,"minimal pleural effusion or pleural changes.")
+    ,"","","{LtRt} pleural effusion status post pigtail insertion."
+	,"","Mild pulmonary congestion pattern."
+	,"Emphysematous change of both lungs."
+    ,"_minimal pleural effusion or pleural changes."	)
 return
 
 :O:cxra;::

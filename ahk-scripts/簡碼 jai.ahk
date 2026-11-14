@@ -119,7 +119,7 @@ HotstringMenuMulti("A","MenuShortcut"
     ,"_coronary stenting"
     ,"BRK"
     ,"endotracheal tube insertion, tip to carina _cm"
-    ,"endotracheal tube insertion with tip in appropriate location"
+    ,"endotracheal tube insertion with tip above carina"
     ,"endotracheal tube insertion and tip at _"
     ,"tracheostomy"
     ,"BRK"
@@ -335,7 +335,7 @@ HotstringMenuV("A","MenuShortcut"
     ,"No aortic dissection."
     ,"No definite CT evidence of major pulmonary embolism was noted. *However, small branches embolism may be obscured."
     ,"BRK", "No corresponding lesion found at breast US.","No x-ray evidence of pneumoperitoneum.","BRK"
-    ,"No clavicular displaced fracture"
+    ,"No clavicular displaced fracture", "No radial, ulnar shaft fracture." 
     ,"No tibial, fibular shaft fracture noted.")
 return
 
