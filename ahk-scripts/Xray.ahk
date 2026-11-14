@@ -1100,21 +1100,24 @@ MergeExams:
                 mergedLine .= ", "
             mergedLine .= item
         }
-        mergedLine .= ":`r"
-        
+        ; Title ends with a real line break so typing starts on the next line
+        mergedLine .= ":`r`n"
+
         ; 組合最終報告：合併的檢查項目 + 其他內容
-        if (otherContent != "")
-            mergedReport := mergedLine . "`r`n" . otherContent
-        else
-            mergedReport := mergedLine
+        mergedReport := mergedLine . otherContent
+        caretPos := StrLen(mergedLine)
     } else {
         ; 沒有找到檢查項目，保持原樣
         mergedReport := currentReport
+        caretPos := ""
     }
-    
+
     ; 將修改後的內容寫回 HIS
     SetReportHIS(mergedReport)
-    
+    ; Put the caret at the start of the line below the merged title (EM_SETSEL)
+    if (caretPos != "")
+        SendMessage, 0xB1, %caretPos%, %caretPos%, ThunderRT6TextBox14, ahk_exe chk060.exe
+
     ; 顯示完成訊息
     TrayTip, 完成, 檢查項目已合併為單行, 2
 return
