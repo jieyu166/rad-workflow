@@ -311,7 +311,7 @@ HotstringMenuV("A","MenuShortcut2"
 	,"RUL paratracheal fullness, could be SVC shadow or other lesion."
     ,"BRK"
     ,"","","{LtRt} pleural effusion status post pigtail insertion."
-	,"","Mild pulmonary congestion pattern."
+	,"Mild infiltration in {LungSel}, could be pneumonia, edema or others.","Mild pulmonary congestion pattern."
 	,"Emphysematous change of both lungs."
     ,"_minimal pleural effusion or pleural changes."	)
 return
