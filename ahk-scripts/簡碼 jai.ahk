@@ -409,7 +409,9 @@ HotstringMenuV("A","MenuShortcut"
 	,"Suggest correlate with MRCP to evaluate if any connection to pancreatic duct."
 	,"BRK"
     ,"A midline neck cyst, _cm, could be thyroglossal duct cyst or other.(Srs/Img:1/_)"
-    ,"A midline prostate cyst, _cm, could be utricle cyst, Mullerian duct cyst or others.(Srs/Img:1/_)")
+    ,"A midline prostate cyst, _cm, could be utricle cyst, Mullerian duct cyst or others.(Srs/Img:1/_)"
+    ,"BRK"
+    ,"{LtRt} renal hyperdense cyst or other lesion.")
 return
 
 :O:stone;::
@@ -426,7 +428,10 @@ HotstringMenuV("A","MenuShortcut"
     ,"A right _upper_middle_lower third ureteral stone, _ cm. "
     ,"_Right/_Left _ third ureteral stone, about _cm in diameter, complicated with hydronephrosis_hydroureteronephrosis and perinephric_periureteric infiltration"
     ,"No obvious radiopaque urotract stones"
-    ,"{LtRt} upper ureteral stone at _ level can not be excluded.")
+    ,"{LtRt} upper ureteral stone at _ level can not be excluded."
+    ,"BRK"
+    ,"Gallstone."
+    ,"Suspect {LtRt} renal stone.")
 return
 
 :O:title;::

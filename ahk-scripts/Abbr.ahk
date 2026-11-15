@@ -158,7 +158,7 @@ return
 ::mv;::mitral valvular _annulus
 ::amv;::aortic, mitral valvular
 :O:fa;::
-HotstringMenuV("A","MenuShortcut","focal atelectasis.","BRK","fibroadenoma","FA","focal asymmetry")
+HotstringMenuV("A","MenuShortcut","focal atelectasis.","BRK","fibroadenoma","FA","focal asymmetry","FA or other.")
 return
 :O:ggo::ground-glass opacity
 :O:api;::Bilateral apical pleural thickening.
