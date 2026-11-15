@@ -257,7 +257,11 @@ SendInput _Unremarkable bony structure.`r
 return
 
 
-:O:ret;::Retained contrast in bil. urotract.
+:O:ret;::
+HotstringMenuV("A","MenuShortcut"
+	,"Retained contrast in bil. urotract."
+	,"Reticulations/Infiltrations in both lungs, could be related to emphysema, interstitial lung disease, pulmonary edema or others.")
+return
 
 :O:kub;::
 HotstringMenuV("A","MenuShortcut"
