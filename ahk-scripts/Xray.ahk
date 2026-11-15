@@ -253,7 +253,7 @@ _AP and lateral views of neck show:
 :O:nono;::
 SendInput No active lung lesion is noted.`r
 SendInput Normal heart size.`r
-SendInput _Unremarkable bony structure.`r
+SendInput Unremarkable bony structure.`r
 return
 
 
@@ -294,13 +294,13 @@ return
 
 :O:cxr;::
 HotstringMenuV("A","MenuShortcut2"
-    ,"Mild infiltration in {LungSel}_, could be pneumonia, _or others."
-    ,"Consolidation in {LungSel}_, could be pneumonia, _or others."
+    ,"Mild infiltration in {LungSel}, could be pneumonia, _or others."
+    ,"Consolidation in {LungSel}, could be pneumonia, _or others."
     ,"Focal atelectasis in {LungSel} ."
     ,"BRK"
     ,"Emphysematous change or hyperaerated appearance of both lungs. "
-    ,"Pulmonary congestion pattern _or emphysematous change of both lungs."
-    ,"Mild increased hazy bronchovascular marking over bilateral lung.`r  DDx: _edema, inflammatory process or others."
+    ,"Pulmonary congestion pattern or emphysematous change of both lungs."
+    ,"Mild increased hazy bronchovascular marking over bilateral lung.`r  DDx: edema, inflammatory process or others."
     ,"Patchy consolidations in {LungSel} , could be pneumonia or others.`r  Occult entities growth can not be excluded."
     ,"Suspect chronic inflammatory/ infection changes or others in both lungs."
     ,""
@@ -317,12 +317,14 @@ HotstringMenuV("A","MenuShortcut2"
 return
 
 :O:cxra;::
+; LINES = one checked item per line; "[x]" = checked by default
 HotstringMenuMulti("A","MenuShortcut"
+    ,"LINES"
     ,"Normal heart size."
     ,"Borderline cardiomegaly."
     ,"Cardiomegaly."
     ,"BRK"
-    ,"Intimal calcification of aorta."
+    ,"[x]Intimal calcification of aorta."
     ,"Tortuous aorta with intimal calcification."
     ,"Mild mediastinal widening."
     ,"Mediastinum widening."
@@ -335,7 +337,11 @@ HotstringMenuMulti("A","MenuShortcut"
 	,"Mild infiltration in both lungs, could be pneumonia, _or others."
     ,"Mild increased hazy bronchovascular marking over bilateral lung.`r  DDx: inflammatory process or others."
     ,"Superimposed pneumonia or other occult entities can not be excluded."
-    ,"Occult entities can not be excluded.")
+    ,"Occult entities can not be excluded."
+    ,"BRK"
+    ,"[x]Degenerative change and spur formation of spine."
+    ,"[x]Suspect osteopenia."
+    ,"Suspect osteoporosis.")
 return
 
 :O:cxrb;::

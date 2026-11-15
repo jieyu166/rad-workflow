@@ -259,6 +259,8 @@ Return
 ; - Handle:   "MenuShortcut"  → 項目即顯示文字也是輸出文字
 ;             "MenuShortcut2" → 項目以 "顯示|輸出" 區隔（與 V 版一致）
 ; - 後續為項目；"BRK" 為水平分隔線
+; - "LINES"（單獨一項）：改為每個勾選項目自成一行（不加 ", " 與結尾 "."）
+; - 項目開頭 "[x]"：預設打勾
 ;
 ; 輸出格式：勾選項目按 MenuArray 順序串接，分隔字 ", "，結尾自動補 "."
 ; 操作：
@@ -275,8 +277,9 @@ Return
 
 HotstringMenuMulti(MenuType, Handle, MenuArray*)
 {
-    global HMM_Items
+    global HMM_Items, HMM_Lines
     HMM_Items := []
+    HMM_Lines := false
 
     Gui, HMM:Destroy   ; 防止前次殘留
     Gui, HMM:New, +AlwaysOnTop +ToolWindow +OwnDialogs +LabelHMMGui, HotstringMenuMulti
@@ -292,6 +295,17 @@ HotstringMenuMulti(MenuType, Handle, MenuArray*)
         }
         if (InStr(Item, "SUBMENU", true) || InStr(Item, "SUBNAME", true))
             continue   ; 多選不支援子選單
+        if (Item == "LINES") {
+            HMM_Lines := true   ; one checked item per line instead of ", " joined
+            continue
+        }
+
+        ; "[x]" prefix = checked by default
+        checkedOpt := ""
+        if (SubStr(Item, 1, 3) = "[x]") {
+            checkedOpt := "Checked"
+            Item := SubStr(Item, 4)
+        }
 
         displayText := Item
         outputText := Item
@@ -308,7 +322,7 @@ HotstringMenuMulti(MenuType, Handle, MenuArray*)
         else
             label := displayText
 
-        Gui, HMM:Add, CheckBox, xm w560 h22 hwndhCB, % label
+        Gui, HMM:Add, CheckBox, xm w560 h22 hwndhCB %checkedOpt%, % label
         HMM_Items.Push({hwnd: hCB, text: outputText})
         cnt += 1
     }
@@ -321,23 +335,33 @@ HotstringMenuMulti(MenuType, Handle, MenuArray*)
 }
 
 HMM_OK:
-    HMM_Out := ""
-    HMM_N := 0
+    HMM_Picked := []
     for i, info in HMM_Items {
         ControlGet, HMM_Val, Checked,,, % "ahk_id " . info.hwnd
-        if (HMM_Val) {
-            HMM_Out .= (HMM_N = 0 ? "" : ", ") . info.text
-            HMM_N += 1
-        }
+        if (HMM_Val)
+            HMM_Picked.Push(info.text)
     }
+    HMM_N := HMM_Picked.Length()
     Gui, HMM:Destroy
     if (HMM_N > 0) {
-        HMM_Out .= "."
+        HMM_Out := HMM_Join(HMM_Picked, HMM_Lines)
         ; 解析 {LtRt} / {LungSel} / {LungDxSel} placeholder
         HMM_Out := HMM_ResolvePlaceholders(HMM_Out)
         SendInput {raw}%HMM_Out%
     }
 Return
+
+; ==== BEGIN hmm-join (pure function, unit-tested) ====
+; Default: "a, b, c."   LINES mode: one item per line, each followed by Enter
+; (items keep their own punctuation; in {raw} SendInput `r is sent as Enter).
+HMM_Join(texts, lines)
+{
+    out := ""
+    for i, t in texts
+        out .= lines ? t . "`r" : (i = 1 ? "" : ", ") . t
+    return lines ? out : out . "."
+}
+; ==== END hmm-join ====
 
 HMM_Cancel:
 HMMGuiClose:
