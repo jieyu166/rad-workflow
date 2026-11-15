@@ -2096,6 +2096,59 @@
         "cases_per_hr": 22.3,
         "points_per_hr": 98.2
       }
+    },
+    {
+      "week_id": "2026-W46",
+      "date_range": "11/09 ~ 11/15",
+      "source": "csv_input/1151115_CL.csv (csv mode)",
+      "tracking": {
+        "start": {
+          "xr": 122,
+          "ct": 24,
+          "us": 39,
+          "mammo": 11
+        },
+        "end": {
+          "xr": 160,
+          "ct": 12,
+          "us": 17,
+          "mammo": 5
+        },
+        "net_change": {
+          "xr": 38,
+          "ct": -12,
+          "us": -22,
+          "mammo": -6
+        },
+        "total_net": -2
+      },
+      "completed": {
+        "xr": 469,
+        "ct": 28,
+        "us": 98,
+        "mammo": 51,
+        "bmd": 11,
+        "ivp": 2
+      },
+      "added_estimated": {
+        "xr": ">=507",
+        "ct": ">=16",
+        "us": ">=76",
+        "mammo": ">=45"
+      },
+      "time": {
+        "report_hr": 31.1,
+        "clinical_hr": null,
+        "study_hr": 0
+      },
+      "totals": {
+        "grand_total": 646,
+        "points": 2670.9
+      },
+      "efficiency_daily_avg": {
+        "cases_per_hr": 21.2,
+        "points_per_hr": 85.9
+      }
     }
   ]
 }
