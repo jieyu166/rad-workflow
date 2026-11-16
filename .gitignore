@@ -59,3 +59,6 @@ openspec/.vector-search.db*
 # Local pre-edit backups (git history is the real backup)
 *.bak-*
 ahk-scripts/usai-prompts/backup-*/
+
+# Pathology logging script output (contains chart numbers)
+radtracker/_log.txt

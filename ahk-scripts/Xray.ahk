@@ -256,6 +256,12 @@ SendInput Normal heart size.`r
 SendInput Unremarkable bony structure.`r
 return
 
+:O:nona;::
+SendInput No active lung lesion is noted.`r
+SendInput Normal heart size.`r
+SendInput Mild degenerative change of spine.`r
+return
+
 
 :O:ret;::
 HotstringMenuV("A","MenuShortcut"
