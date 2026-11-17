@@ -150,7 +150,8 @@ HotstringMenuMulti("A","MenuShortcut"
 return
 
 :O:spi;::
-HotstringMenuMulti("A","MenuShortcut2"
+HotstringMenuMulti("A","MenuShortcut"
+    ,"LINES"
     ,"Loss lordosis of spine"
     ,"No obvious hypermobility"
     ,"Suspect L5 short pedicle"
