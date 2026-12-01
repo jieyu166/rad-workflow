@@ -549,7 +549,7 @@ PosDICOMLU:
     } else if(varWhere=4) {
         MouseMove 3000,-400     ; 第三VS辦公室(柳營)
     } else if(varWhere=5) {
-        MouseMove 3700,-250     ; 遠端
+        MouseMove 2000,-2480     ; 遠端
     } else if(varWhere=6) {
         MouseMove 3045, 50         ; B1 US
     } else if(varWhere=7) {
@@ -572,7 +572,7 @@ PosDICOMRU:
     } else if(varWhere=4) {
         MouseMove 4400,-200     ; 第三VS希城
     } else if(varWhere=5) {
-        MouseMove 2200,-2600     ; 遠端
+        MouseMove 3750,-60     ; 遠端
     } else if(varWhere=6) {
         MouseMove 4758, 34      ; B1 US
     } else if(varWhere=7) {
@@ -594,7 +594,7 @@ PosDICOMButton:
     } else if(varWhere=4) {
         MouseMove 4400,-800     ; 第三VS希城
     } else if(varWhere=5) {
-        MouseMove 3500,-840      ; 遠端
+        MouseMove 3500,-810      ; 遠端
     } else if(varWhere=6) {
         MouseMove 4390, -515      ; B1 US
     } else if(varWhere=7) {

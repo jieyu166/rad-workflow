@@ -281,6 +281,7 @@ HotstringMenuV("A","MenuShortcut"
     ,"{LtRt} pleural effusion"
     ,"{LtRt} minimal pleural effusion or pleural changes."
     ,"Bilateral pleural effusion, {LtRt} more severe."
+	,"_Mild pericardial effusion"
     ,"Pericardial effusion can not be excluded.")
 return
 

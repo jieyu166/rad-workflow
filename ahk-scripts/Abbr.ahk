@@ -98,7 +98,7 @@ return
 :O:clav::clavicular
 :O:sca;::scapular
 :O:pat::
-HotstringMenuV("A","MenuShortcut","patella alta","patella baja","patellar fracture","patellar","mild patellar tilting.")
+HotstringMenuV("A","MenuShortcut","patella alta","patella baja","patellar fracture","patellar","Mild patellar tilting.")
 return
 :O:if;::internal fixation
 :O:ss;::supraspinatus
