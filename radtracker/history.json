@@ -2206,7 +2206,7 @@
     {
       "week_id": "2026-W48",
       "date_range": "11/23 ~ 11/29",
-      "source": "csv_input/1151130_CL_attr.csv (csv mode)",
+      "source": "csv_input/1151130_CL_attr.csv, csv_input/1151130_YK_attr.csv (csv mode)",
       "tracking": {
         "start": {
           "xr": 95,
@@ -2229,7 +2229,7 @@
         "total_net": 15
       },
       "completed": {
-        "xr": 328,
+        "xr": 817,
         "ct": 15,
         "us": 51,
         "mammo": 52,
@@ -2237,23 +2237,23 @@
         "ivp": 5
       },
       "added_estimated": {
-        "xr": ">=363",
+        "xr": ">=852",
         "ct": ">=15",
         "us": ">=46",
         "mammo": ">=37"
       },
       "time": {
-        "report_hr": 18.3,
+        "report_hr": 37.6,
         "clinical_hr": null,
         "study_hr": 0
       },
       "totals": {
-        "grand_total": 446,
-        "points": 2052.0
+        "grand_total": 935,
+        "points": 2809.2
       },
       "efficiency_daily_avg": {
-        "cases_per_hr": 25.1,
-        "points_per_hr": 112.1
+        "cases_per_hr": 25.2,
+        "points_per_hr": 74.7
       }
     }
   ]
