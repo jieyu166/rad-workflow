@@ -237,8 +237,11 @@
                 font-family: 'PMingLiU', serif;
                 font-size: 14pt;
                 line-height: 1.8;
-                padding: 0;
+                /* page margin lives here because @page margin is 0 (see below) */
+                padding: 15mm 20mm;
                 margin: 0;
+                -webkit-box-decoration-break: clone;
+                box-decoration-break: clone;
             }
             #print-area .header-kaiti {
                 font-family: 'DFKai-SB', serif;
@@ -251,9 +254,10 @@
             #print-area [style*="font-size:18pt"] { font-size: 20pt !important; }
             #print-area [style*="font-size:14pt"] { font-size: 16pt !important; }
             #print-area [style*="font-size:13pt"] { font-size: 15pt !important; }
+            /* margin 0 leaves no room for the browser's title/date/URL header and footer */
             @page {
                 size: A4;
-                margin: 15mm 20mm;
+                margin: 0;
             }
         }
         #print-area { display: none; }
