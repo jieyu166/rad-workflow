@@ -135,6 +135,7 @@ return
 :O:eso;::
 HotstringMenuV("A","MenuShortcut","Mild esophagitis.","esophageal wall thickening")
 return
+:O:int::Interval _ double J removal.
 
 
 ;============================================================================================
