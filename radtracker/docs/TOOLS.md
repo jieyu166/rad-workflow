@@ -47,6 +47,9 @@ python update_history.py output/weekly_report.json
 
 # 6. 歸檔（週報完成後）
 python archive_week.py
+# 同一週重跑過（補資料、修正期末）→ 一定要加 --force，否則 W{nn}/ 裡的舊版不會被換掉
+#（2026-12-07 發現 W48 歸檔停在第一版）；update_history.py 重跑則用 --force 取代該週
+python archive_week.py --force
 ```
 
 ### priority_breakdown.py（2026-05-14 起新增）

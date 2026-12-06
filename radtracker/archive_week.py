@@ -5,6 +5,7 @@ Usage:
     python archive_week.py                  # auto-detect from weekly_report.json
     python archive_week.py --week W12       # explicit week number
     python archive_week.py --dry-run        # show what would be moved
+    python archive_week.py --force          # overwrite files already in W{nn}/ (re-runs)
 """
 import json
 import re
@@ -49,7 +50,7 @@ def detect_week():
     return None
 
 
-def archive(week_num, dry_run=False):
+def archive(week_num, dry_run=False, force=False):
     """Move matching files to output/W{nn}/."""
     target = OUTPUT_DIR / f'W{week_num:02d}'
 
@@ -72,8 +73,11 @@ def archive(week_num, dry_run=False):
         if dry_run:
             print(f"  [dry-run] {f.name} -> W{week_num:02d}/{f.name}")
         else:
-            if dest.exists():
-                print(f"  [skip] {f.name} (already exists in W{week_num:02d}/)")
+            if dest.exists() and force:
+                shutil.move(str(f), str(dest))  # replaces dest
+                print(f"  [replaced] {f.name} -> W{week_num:02d}/{f.name}")
+            elif dest.exists():
+                print(f"  [skip] {f.name} (already exists in W{week_num:02d}/; use --force after a re-run)")
             else:
                 shutil.move(str(f), str(dest))
                 print(f"  [moved] {f.name} -> W{week_num:02d}/{f.name}")
@@ -86,6 +90,8 @@ def main():
     parser = argparse.ArgumentParser(description='Archive weekly output files')
     parser.add_argument('--week', help='Week number (e.g., W12 or 12)')
     parser.add_argument('--dry-run', action='store_true', help='Show what would be moved')
+    parser.add_argument('--force', action='store_true',
+                        help='Overwrite files already archived (use after re-running a week)')
     args = parser.parse_args()
 
     if args.week:
@@ -99,7 +105,7 @@ def main():
         import sys; sys.exit(1)
 
     print(f"Archiving to W{week_num:02d}/ {'(dry-run)' if args.dry_run else ''}")
-    archive(week_num, args.dry_run)
+    archive(week_num, args.dry_run, args.force)
 
 
 if __name__ == '__main__':
