@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>腹部超音波 放射師勾選表</title>
+<style>
+  :root {
+    --bg: #f4f6f8; --card: #fff; --line: #d8dee4; --text: #1f2328; --muted: #656d76;
+    --ok: #1a7f37; --ok-bg: #dafbe1; --ab: #bc4c00; --ab-bg: #fff1e5; --accent: #0969da;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Microsoft JhengHei", "Noto Sans TC", system-ui, sans-serif;
+         font-size: 15px; background: var(--bg); color: var(--text); }
+  header { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; padding: 10px 16px;
+           background: #24292f; color: #fff; position: sticky; top: 0; z-index: 5; }
+  header h1 { font-size: 17px; margin: 0 12px 0 0; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; vertical-align: middle; }
+  .seg label { padding: 3px 9px; cursor: pointer; background: #fff; color: var(--text); border-left: 1px solid var(--line); user-select: none; }
+  .seg label:first-child { border-left: 0; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label:has(input:checked) { background: var(--accent); color: #fff; }
+  header .seg label { padding: 4px 12px; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 430px; gap: 16px; padding: 16px; align-items: start; }
+  #form { display: flex; flex-direction: column; gap: 10px; }
+  .organ { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .organ[hidden] { display: none; }
+  .organ-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .organ-head h2 { font-size: 16px; margin: 0; min-width: 150px; }
+  .chip { font-size: 12px; padding: 2px 8px; border-radius: 10px; }
+  .chip.ok { background: var(--ok-bg); color: var(--ok); }
+  .chip.ab { background: var(--ab-bg); color: var(--ab); }
+  .chip.none { background: #eaeef2; color: var(--muted); }
+  .btn-normal { margin-left: auto; font-size: 13px; padding: 3px 10px; border: 1px solid var(--ok); color: var(--ok);
+                background: #fff; border-radius: 6px; cursor: pointer; }
+  .opts { display: flex; flex-wrap: wrap; gap: 6px; }
+  .opt { border: 1px solid var(--line); border-radius: 6px; background: #f6f8fa; }
+  .opt > label.toggle { display: inline-block; padding: 5px 10px; cursor: pointer; user-select: none; }
+  .opt > label.toggle input { margin: 0 5px 0 0; vertical-align: -2px; }
+  .opt.on { background: var(--ab-bg); border-color: #f0b072; flex-basis: 100%; }
+  .opt .detail { display: none; padding: 0 10px 8px 30px; }
+  .opt.on .detail { display: block; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 6px; }
+  .row .f { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; }
+  .row input[type=text], .row input[type=number], .always input { width: 72px; padding: 3px 6px; border: 1px solid var(--line);
+                border-radius: 4px; font-size: 14px; }
+  .row input.wide { width: 360px; }
+  .row .seg label { padding: 2px 8px; font-size: 13px; }
+  .btn-add, .btn-del { font-size: 12px; border: 1px dashed var(--muted); background: #fff; border-radius: 4px; cursor: pointer; padding: 2px 8px; }
+  .always { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 8px; color: var(--muted); font-size: 13px; }
+  .notes { margin-top: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .notes h2 { font-size: 16px; margin: 0 0 6px; }
+  #notes { width: 100%; min-height: 90px; font: inherit; padding: 6px; border: 1px solid var(--line); border-radius: 6px; }
+  aside { position: sticky; top: 64px; display: flex; flex-direction: column; gap: 8px; }
+  #output { margin: 0; white-space: pre-wrap; overflow: auto; width: 100%; height: calc(100vh - 150px); font-family: Consolas, "Courier New", monospace; font-size: 13px;
+            padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  .actions { display: flex; gap: 8px; }
+  .actions button { flex: 1; padding: 9px; font-size: 15px; border-radius: 6px; cursor: pointer; border: 1px solid var(--line); }
+  #copyBtn { background: var(--accent); color: #fff; border-color: var(--accent); }
+  #toast { color: var(--ok); font-size: 13px; min-height: 18px; }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } aside { position: static; } #output { height: 320px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>腹部超音波 放射師勾選表</h1>
+  <span>檢查：<span class="seg" id="modeSeg">
+    <label><input type="radio" name="mode" value="upper" checked>上腹</label>
+    <label><input type="radio" name="mode" value="uro">Urotract</label>
+  </span></span>
+  <span id="sexWrap">性別：<span class="seg">
+    <label><input type="radio" name="sex" value="M">男</label>
+    <label><input type="radio" name="sex" value="F">女</label>
+  </span></span>
+</header>
+<main>
+  <div>
+    <div id="form"></div>
+    <div class="notes">
+      <h2>備註 Technologist notes</h2>
+      <textarea id="notes" placeholder="勾選以外要告訴醫師的內容（可打中文），會原樣附在輸出最後"></textarea>
+    </div>
+  </div>
+  <aside>
+    <div class="actions">
+      <button id="copyBtn" type="button">複製文字</button>
+      <button id="resetBtn" type="button">清除／下一位</button>
+    </div>
+    <div id="toast"></div>
+    <pre id="output"></pre>
+  </aside>
+</main>
+<script>
+'use strict';
+// ---- Phrase helpers -------------------------------------------------------
+const num = v => {
+  const s = String(v ?? '').trim();
+  return s !== '' && isFinite(Number(s)) && Number(s) > 0 ? s : '';
+};
+const measuring = v => (num(v) ? `, measuring ${num(v)} cm` : '');
+const upTo = (v, multi) => (num(v) ? (multi ? `, up to ${num(v)} cm` : `, measuring ${num(v)} cm`) : '');
+const img = v => {
+  const s = String(v ?? '').trim();
+  return s ? ` (Srs/Img:${s})` : '';
+};
+const SIDE = { R: 'right', L: 'left', B: 'bilateral' };
+const kidneyOf = s => (s === 'B' ? 'both kidneys' : `the ${SIDE[s]} kidney`);
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const GRADE = { mild: 'Mild', moderate: 'Moderate', severe: 'Severe' };
+
+const SIDE_SEG = (def = 'R') => ({ id: 'side', type: 'seg', def, choices: [['R', '右'], ['L', '左'], ['B', '雙側']] });
+const COUNT_SEG = def => ({ id: 'count', type: 'seg', def, choices: [['one', '單顆'], ['multi', '多顆']] });
+const SIZE = (label = '大小') => ({ id: 'size', type: 'num', label, unit: 'cm' });
+const IMG = { id: 'img', type: 'text', label: 'Srs/Img', ph: '1/23' };
+
+// ---- Organ configuration (ordered by frequency in past reports) ----------
+// Each option: id, label, fields[], text(f) -> string | string[]; repeat: rows can be duplicated.
+const ORGANS = [
+  { id: 'liver', title: 'Liver', name: '肝臟 Liver', normal: 'Normal size and echogenicity of the liver parenchyma',
+    opts: [
+      { id: 'fatty', label: '脂肪肝 fatty',
+        fields: [{ id: 'grade', type: 'seg', def: 'mild', choices: [['mild', '輕'], ['moderate', '中'], ['severe', '重']] }],
+        text: f => ({ mild: 'Mildly', moderate: 'Moderately', severe: 'Markedly' })[f.grade] + ' increased echogenicity of the liver parenchyma' },
+      { id: 'coarse', label: '粗糙 coarse echotexture', text: () => 'Coarse echotexture of the liver parenchyma' },
+      { id: 'cyst', label: '囊腫 cyst', fields: [COUNT_SEG('one'), SIZE('最大'), IMG],
+        text: f => (f.count === 'multi' ? 'Anechoic thin-walled lesions in the liver' : 'Anechoic thin-walled lesion in the liver') + upTo(f.size, f.count === 'multi') + img(f.img) },
+      { id: 'nodule', label: '結節 nodule', repeat: true,
+        fields: [{ id: 'echo', type: 'seg', def: 'hyper', choices: [['hyper', 'hyper'], ['hypo', 'hypo'], ['iso', 'iso']] },
+                 { id: 'seg', type: 'text', label: 'segment', ph: '6' }, SIZE(), IMG],
+        text: f => `A ${f.echo}echoic nodule` + (String(f.seg || '').trim() ? ` in segment ${String(f.seg).trim()} of the liver` : ' in the liver') + measuring(f.size) + img(f.img) },
+      { id: 'calc', label: '鈣化 calcification', fields: [{ id: 'seg', type: 'text', label: 'segment', ph: '7' }],
+        text: f => 'Dystrophic calcification' + (String(f.seg || '').trim() ? ` in segment ${String(f.seg).trim()} of the liver` : ' in the liver') },
+      { id: 'poor', label: '看不清楚 poor visualization',
+        fields: [{ id: 'lobe', type: 'seg', def: 'right', choices: [['right', '右葉'], ['left', '左葉'], ['both', '兩葉']] },
+                 { id: 'why', type: 'seg', def: 'gas', choices: [['gas', '氣體遮蔽'], ['pen', '穿透不足']] }],
+        text: f => (f.why === 'pen' ? 'Poor visualization of deeper portions due to limited penetration'
+          : `Poor visualization of ${f.lobe === 'both' ? 'both lobes' : `the ${f.lobe} lobe`} of the liver due to gas interference`) },
+    ] },
+  { id: 'bili', title: 'Biliary trees', name: '膽道 Biliary trees', normal: 'No evidence of biliary tract dilatation',
+    opts: [
+      { id: 'cbd', label: '總膽管擴張 CBD dilatation', fields: [{ id: 'size', type: 'num', label: '直徑', unit: 'cm' }],
+        text: f => 'Dilatation of the common bile duct' + (num(f.size) ? `, measuring ${num(f.size)} cm in diameter` : '') },
+      { id: 'ihd', label: '肝內膽管擴張 IHD dilatation', text: () => 'Intrahepatic duct dilatation' },
+      { id: 'stone', label: '總膽管結石 CBD stone', text: () => 'Echogenic focus within the common bile duct, with posterior acoustic shadowing' },
+    ] },
+  { id: 'gb', title: 'Gallbladder', name: '膽囊 Gallbladder', normal: 'Well distended with smooth wall',
+    opts: [
+      { id: 'stone', label: '結石 stone', fields: [COUNT_SEG('multi'), SIZE('最大')],
+        text: f => (f.count === 'one' ? 'Echogenic focus with acoustic shadowing in the gallbladder' : 'Echogenic foci with acoustic shadowing in the gallbladder') + upTo(f.size, f.count !== 'one') },
+      { id: 'postop', label: '已切除 s/p cholecystectomy', text: () => 'Post-surgical changes, gallbladder not visualized' },
+      { id: 'polyp', label: '息肉 polyp', fields: [COUNT_SEG('one'), SIZE('最大'), IMG],
+        text: f => (f.count === 'multi' ? 'Gallbladder polyps' : 'Gallbladder polyp') + upTo(f.size, f.count === 'multi') + img(f.img) },
+      { id: 'sludge', label: 'sludge', text: () => 'Echogenic sludge within the gallbladder' },
+      { id: 'wall', label: '壁增厚 wall thickening', text: () => 'Mild wall thickening' },
+      { id: 'notdist', label: '未脹滿 not distended', text: () => 'Gallbladder is not well distended' },
+      { id: 'poor', label: '看不清楚 (氣體)', text: () => 'Poor visualization due to gas interference' },
+    ] },
+  { id: 'panc', title: 'Pancreas', name: '胰臟 Pancreas', normal: 'Normal size and echogenicity of the visible pancreas',
+    opts: [
+      { id: 'gas', label: '氣體遮蔽 gas interference', text: () => 'Poor visualization due to gas interference' },
+      { id: 'cyst', label: '囊性病灶 cystic lesion',
+        fields: [{ id: 'loc', type: 'seg', def: 'head', choices: [['head', 'head'], ['body', 'body'], ['tail', 'tail']] }, SIZE(), IMG],
+        text: f => `A cystic lesion in the pancreatic ${f.loc}` + measuring(f.size) + img(f.img) },
+      { id: 'duct', label: '胰管擴張 duct dilatation', fields: [{ id: 'size', type: 'num', label: '直徑', unit: 'cm' }],
+        text: f => 'Dilatation of the pancreatic duct' + (num(f.size) ? `, measuring ${num(f.size)} cm in diameter` : '') },
+    ] },
+  { id: 'spleen', title: 'Spleen', name: '脾臟 Spleen', normal: 'Normal size and echogenicity',
+    opts: [
+      { id: 'enlarged', label: '脾腫大 splenomegaly',
+        fields: [{ id: 'deg', type: 'seg', def: 'yes', choices: [['yes', '腫大'], ['borderline', 'borderline']] }, SIZE('長徑')],
+        text: f => (f.deg === 'borderline' ? 'Borderline enlarged spleen' : 'Enlarged spleen') + measuring(f.size) },
+      { id: 'accessory', label: '副脾 accessory spleen', fields: [SIZE()], text: f => 'Accessory spleen' + measuring(f.size) },
+      { id: 'poor', label: '看不清楚 (氣體)', text: () => 'Poor visualization due to gas interference' },
+    ] },
+  { id: 'kidneys', title: 'Kidneys', name: '腎臟 Kidneys',
+    always: [{ id: 'r', type: 'num', label: '右腎長徑', unit: 'cm' }, { id: 'l', type: 'num', label: '左腎長徑', unit: 'cm' }],
+    opts: [
+      { id: 'cyst', label: '囊腫 cyst', fields: [SIDE_SEG('B'), COUNT_SEG('one'), SIZE('最大'), IMG],
+        text: f => {
+          const multi = f.side === 'B' || f.count === 'multi';
+          return (multi ? 'Anechoic thin-walled lesions in ' : 'Anechoic thin-walled lesion in ') + kidneyOf(f.side) + upTo(f.size, multi) + img(f.img);
+        } },
+      { id: 'stone', label: '結石 stone', fields: [SIDE_SEG('R'), COUNT_SEG('one'), SIZE('最大'), IMG],
+        text: f => {
+          const multi = f.side === 'B' || f.count === 'multi';
+          return (multi ? 'Echogenic foci with posterior acoustic shadowing in ' : 'Echogenic focus with posterior acoustic shadowing in ') + kidneyOf(f.side) + upTo(f.size, multi) + img(f.img);
+        } },
+      { id: 'hydro', label: '水腎 hydronephrosis',
+        fields: [SIDE_SEG('R'), { id: 'grade', type: 'seg', def: 'mild', choices: [['mild', '輕'], ['moderate', '中'], ['severe', '重']] }],
+        text: f => `${GRADE[f.grade]} dilatation of ` + (f.side === 'B' ? 'bilateral renal collecting systems' : `the ${SIDE[f.side]} renal collecting system`) },
+      { id: 'echo', label: '實質回音增加 parenchymal echo', fields: [SIDE_SEG('B')],
+        text: f => `Increased parenchymal echogenicity of ${kidneyOf(f.side)}` },
+      { id: 'small', label: '萎縮 small kidney', fields: [SIDE_SEG('B')],
+        text: f => (f.side === 'B' ? 'Small-sized both kidneys' : `Small ${SIDE[f.side]} kidney`) },
+    ],
+    render(lines, always, chosen) {
+      const r = num(always.r), l = num(always.l);
+      const out = [];
+      if (r || l) out.push(`Kidney length (right: ${r ? r + ' cm' : 'N/A'}; left: ${l ? l + ' cm' : 'N/A'})`);
+      out.push(...lines);
+      if (!chosen.has('hydro')) out.push('No US evidence of hydronephrosis');
+      return out;
+    } },
+  { id: 'bladder', title: 'Urinary bladder', name: '膀胱 Urinary bladder', mode: 'uro', normal: 'Well distended with smooth wall',
+    opts: [
+      { id: 'wall', label: '壁增厚 wall thickening',
+        fields: [{ id: 'type', type: 'seg', def: 'diffuse', choices: [['diffuse', '均勻'], ['irregular', '不規則']] }],
+        text: f => (f.type === 'irregular' ? 'Mild irregular wall thickening of the urinary bladder' : 'Mild urinary bladder wall thickening') },
+      { id: 'foley', label: '導尿管 Foley', text: () => 'Post Foley insertion' },
+      { id: 'notdist', label: '未脹滿 not distended', text: () => 'Not distended, limited evaluation' },
+      { id: 'residual', label: '解尿後殘尿 post-void residual', fields: [{ id: 'vol', type: 'num', label: '量', unit: 'mL' }],
+        text: f => 'Urine retention after voiding' + (num(f.vol) ? `, estimated ${num(f.vol)} mL` : '') },
+      { id: 'divert', label: '憩室 diverticulum', text: () => 'Urinary bladder diverticulum' },
+      { id: 'sludge', label: 'sludge', text: () => 'Sludge is seen within the urinary bladder' },
+    ] },
+  { id: 'prostate', title: 'Prostate', name: '攝護腺 Prostate', mode: 'uro', sex: 'M',
+    always: [{ id: 'l', type: 'num', label: '長', unit: 'mm' }, { id: 'w', type: 'num', label: '寬', unit: 'mm' }, { id: 'h', type: 'num', label: '高', unit: 'mm' }],
+    opts: [
+      { id: 'calc', label: '鈣化 calcification', text: () => 'Echogenic foci within prostate parenchyma' },
+      { id: 'enlarged', label: '腫大 enlarged', text: () => null },
+      { id: 'turp', label: 'TURP 術後', text: () => 'Post TURP changes' },
+      { id: 'ectomy', label: '攝護腺切除術後', text: () => 'Post prostatectomy, prostate not visualized' },
+    ],
+    render(lines, always, chosen) {
+      const l = num(always.l), w = num(always.w), h = num(always.h);
+      const big = chosen.has('enlarged');
+      const out = [];
+      if (l && w && h) {
+        const vol = (Number(l) * Number(w) * Number(h) * 0.52 / 1000).toFixed(1);
+        out.push(`${big ? 'Enlarged prostate' : 'Prostate'} measuring ${l}x${w}x${h} mm in size with volume estimated to be ${vol} c.c.`);
+      } else if (big) {
+        out.push('Enlarged prostate');
+      }
+      out.push(...lines);
+      if (!out.length) out.push('Normal size and echogenicity');
+      return out;
+    } },
+  { id: 'others', title: 'Others', name: '其他 Others（沒勾就不輸出）', normal: null,
+    opts: [
+      { id: 'effusion', label: '胸水 pleural effusion', fields: [SIDE_SEG('R')],
+        text: f => `${cap(SIDE[f.side])} pleural effusion` },
+      { id: 'ascites', label: '腹水 ascites',
+        fields: [{ id: 'amt', type: 'seg', def: 'small', choices: [['small', '少量'], ['moderate', '中量'], ['massive', '大量']] }],
+        text: f => ({ small: 'Small amount of ascites', moderate: 'Moderate ascites', massive: 'Massive ascites' })[f.amt] },
+      { id: 'hernia', label: '腹股溝疝氣 inguinal hernia',
+        fields: [SIDE_SEG('R'), { id: 'kind', type: 'seg', def: '', choices: [['', '未分'], ['direct', 'direct'], ['indirect', 'indirect']] }, IMG],
+        text: f => {
+          const kind = f.kind ? f.kind + ' ' : '';
+          return (f.side === 'B' ? `Bilateral inguinal ${kind}hernias` : `${cap(SIDE[f.side])} inguinal ${kind}hernia`) + img(f.img);
+        } },
+      { id: 'adrenal', label: '腎上腺病灶 adrenal lesion',
+        fields: [{ id: 'side', type: 'seg', def: 'R', choices: [['R', '右'], ['L', '左']] }, SIZE(), IMG],
+        text: f => `A lesion in the ${SIDE[f.side]} adrenal region` + measuring(f.size) + img(f.img) },
+      { id: 'free', label: '其他（自行輸入）', repeat: true, fields: [{ id: 'text', type: 'text', label: '內容', wide: true, ph: 'e.g. A hypoechoic lesion at the right abdominal wall' }],
+        text: f => String(f.text || '').trim() },
+    ] },
+];
+
+// ---- Pure renderer: state -> report text ---------------------------------
+// state = { mode, sex, notes, organs: { [organId]: { always: {...}, chosen: { [optId]: [fields, ...] } } } }
+function buildFindings(state) {
+  const EOL = '\r\n';
+  const blocks = [state.mode === 'uro' ? 'Urotract sonography:' : 'Upper abdominal sonography:'];
+  for (const organ of visibleOrgans(state.mode, state.sex)) {
+    const os = (state.organs && state.organs[organ.id]) || { always: {}, chosen: {} };
+    const chosenIds = new Set(Object.keys(os.chosen || {}));
+    const lines = [];
+    for (const opt of organ.opts) {
+      if (!chosenIds.has(opt.id)) continue;
+      for (const f of os.chosen[opt.id]) {
+        const t = opt.text(f);
+        for (const s of [].concat(t)) if (s && String(s).trim()) lines.push(String(s).trim());
+      }
+    }
+    let body = organ.render ? organ.render(lines, os.always || {}, chosenIds) : lines;
+    if (!organ.render && !body.length && organ.normal) body = [organ.normal];
+    if (!body.length) continue;
+    blocks.push(`${organ.title}:` + EOL + body.map(s => '- ' + s).join(EOL));
+  }
+  const notes = String(state.notes || '').replace(/\r\n?/g, '\n').replace(/\s+$/, '');
+  if (notes.trim()) blocks.push('Technologist notes:' + EOL + notes.replace(/^\n+/, '').split('\n').join(EOL));
+  return blocks.join(EOL + EOL);
+}
+
+function visibleOrgans(mode, sex) {
+  return ORGANS.filter(o => (!o.mode || o.mode === mode) && (!o.sex || (mode === 'uro' && o.sex === sex)));
+}
+
+// ---- UI --------------------------------------------------------------------
+const $ = s => document.querySelector(s);
+let uid = 0;
+let currentOutput = '';
+// textarea/pre values normalise CRLF, so the exact text lives here.
+function getOutput() { return currentOutput; }
+
+function fieldHtml(organ, opt, fd) {
+  const key = `${organ.id}.${opt}.${fd.id}`;
+  const label = fd.label ? `${fd.label} ` : '';
+  if (fd.type === 'seg') {
+    const name = `r${++uid}`;
+    return `<span class="f">${label}<span class="seg">` + fd.choices.map(([v, t]) =>
+      `<label><input type="radio" name="${name}" data-f="${key}" value="${v}"${v === fd.def ? ' checked' : ''}>${t}</label>`).join('') + '</span></span>';
+  }
+  const type = fd.type === 'num' ? 'number" step="0.1" min="0' : 'text';
+  return `<span class="f">${label}<input type="${type}" data-f="${key}"${fd.wide ? ' class="wide"' : ''} placeholder="${fd.ph || ''}">${fd.unit || ''}</span>`;
+}
+
+function rowHtml(organ, opt, removable) {
+  return `<div class="row">` + (opt.fields || []).map(fd => fieldHtml(organ, opt.id, fd)).join('') +
+    (removable ? ' <button type="button" class="btn-del">刪除</button>' : '') + '</div>';
+}
+
+function renderForm() {
+  uid = 0;
+  $('#form').innerHTML = ORGANS.map(organ => {
+    const always = organ.always ? `<div class="always">` + organ.always.map(fd => fieldHtml(organ, '_', fd)).join('') + '</div>' : '';
+    const opts = organ.opts.map(opt => {
+      const detail = opt.fields ? `<div class="detail"><div class="rows">${rowHtml(organ, opt, false)}</div>` +
+        (opt.repeat ? `<button type="button" class="btn-add" data-add="${organ.id}.${opt.id}">＋ 再加一筆</button>` : '') + '</div>' : '';
+      return `<div class="opt" data-optbox="${organ.id}.${opt.id}"><label class="toggle"><input type="checkbox" data-opt="${organ.id}.${opt.id}">${opt.label}</label>${detail}</div>`;
+    }).join('');
+    const normalBtn = organ.normal !== null ? `<button type="button" class="btn-normal" data-normal="${organ.id}">設為正常</button>` : '';
+    return `<section class="organ" data-organ="${organ.id}"><div class="organ-head"><h2>${organ.name}</h2><span class="chip"></span>${normalBtn}</div>${always}<div class="opts">${opts}</div></section>`;
+  }).join('');
+}
+
+function readFields(scope, prefix) {
+  const f = {};
+  scope.querySelectorAll(`[data-f^="${prefix}."]`).forEach(el => {
+    const id = el.dataset.f.slice(prefix.length + 1);
+    if (el.type === 'radio') { if (el.checked) f[id] = el.value; } else f[id] = el.value;
+  });
+  return f;
+}
+
+function collectState() {
+  const state = {
+    mode: (document.querySelector('input[name=mode]:checked') || {}).value || 'upper',
+    sex: (document.querySelector('input[name=sex]:checked') || {}).value || '',
+    notes: $('#notes').value,
+    organs: {},
+  };
+  for (const organ of ORGANS) {
+    const sec = document.querySelector(`[data-organ="${organ.id}"]`);
+    const os = { always: readFields(sec, `${organ.id}._`), chosen: {} };
+    for (const opt of organ.opts) {
+      const box = sec.querySelector(`[data-optbox="${organ.id}.${opt.id}"]`);
+      if (!box.querySelector('[data-opt]').checked) continue;
+      const rows = [...box.querySelectorAll('.row')];
+      os.chosen[opt.id] = rows.length ? rows.map(r => readFields(r, `${organ.id}.${opt.id}`)) : [{}];
+    }
+    state.organs[organ.id] = os;
+  }
+  return state;
+}
+
+function refresh() {
+  const state = collectState();
+  const visible = new Set(visibleOrgans(state.mode, state.sex).map(o => o.id));
+  for (const organ of ORGANS) {
+    const sec = document.querySelector(`[data-organ="${organ.id}"]`);
+    sec.hidden = !visible.has(organ.id);
+    const n = Object.keys(state.organs[organ.id].chosen).length;
+    const chip = sec.querySelector('.chip');
+    if (organ.normal === null) { chip.className = 'chip ' + (n ? 'ab' : 'none'); chip.textContent = n ? `${n} 項` : '無'; }
+    else { chip.className = 'chip ' + (n ? 'ab' : 'ok'); chip.textContent = n ? `異常 ${n} 項` : '正常'; }
+  }
+  $('#sexWrap').style.visibility = state.mode === 'uro' ? 'visible' : 'hidden';
+  currentOutput = buildFindings(state);
+  $('#output').textContent = currentOutput;
+}
+
+function resetForm() {
+  renderForm();
+  document.querySelector('input[name=mode][value=upper]').checked = true;
+  document.querySelectorAll('input[name=sex]').forEach(el => { el.checked = false; });
+  $('#notes').value = '';
+  $('#toast').textContent = '';
+  refresh();
+  window.scrollTo(0, 0);
+}
+
+async function copyOutput() {
+  const text = getOutput();
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (e) {
+    // Fallback for non-secure intranet pages: copy event keeps CRLF intact.
+    const onCopy = ev => { ev.clipboardData.setData('text/plain', text); ev.preventDefault(); };
+    document.addEventListener('copy', onCopy);
+    document.execCommand('copy');
+    document.removeEventListener('copy', onCopy);
+  }
+  $('#toast').textContent = '已複製到剪貼簿';
+  setTimeout(() => { $('#toast').textContent = ''; }, 2500);
+}
+
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.matches('[data-opt]')) t.closest('.opt').classList.toggle('on', t.checked);
+  refresh();
+});
+document.addEventListener('input', refresh);
+document.addEventListener('click', e => {
+  const t = e.target;
+  if (t.matches('[data-normal]')) {
+    document.querySelectorAll(`[data-organ="${t.dataset.normal}"] [data-opt]`).forEach(el => {
+      el.checked = false; el.closest('.opt').classList.remove('on');
+    });
+    refresh();
+  } else if (t.matches('[data-add]')) {
+    const [organId, optId] = t.dataset.add.split('.');
+    const organ = ORGANS.find(o => o.id === organId);
+    const opt = organ.opts.find(o => o.id === optId);
+    t.previousElementSibling.insertAdjacentHTML('beforeend', rowHtml(organ, opt, true));
+    refresh();
+  } else if (t.matches('.btn-del')) {
+    t.closest('.row').remove();
+    refresh();
+  } else if (t.id === 'copyBtn') {
+    copyOutput();
+  } else if (t.id === 'resetBtn') {
+    resetForm();
+  }
+});
+
+resetForm();
+</script>
+</body>
+</html>

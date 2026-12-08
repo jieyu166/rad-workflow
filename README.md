@@ -17,6 +17,7 @@
 | [影片字幕播放器](https://jieyu166.github.io/rad-workflow/tool/jsonvideo.htm) | 影片播放器 + Recap 章節跳轉 |
 | [字幕對齊工具](https://jieyu166.github.io/rad-workflow/tool/video-player-with-2subtitles.html) | 雙字幕影片播放與對齊 |
 | [LDCT 報告輔助工具](https://jieyu166.github.io/rad-workflow/tool/ldct-report.html) | LDCT 肺癌篩檢報告產生器 |
+| [腹部超音波 放射師勾選表](https://jieyu166.github.io/rad-workflow/tool/abd-us-tech-form.html) | 放射師勾選腹超（上腹／Urotract）發現，產生英文 findings 純文字供醫師複製（無紙化） |
 | [探頭切面模擬器](https://jieyu166.github.io/rad-workflow/tool/us-probe-ct-plane.html) | 超音波探頭擺位 → 對應的 CT 重組切面（可載入 DICOM） |
 | [Rad Tracker](https://jieyu166.github.io/rad-workflow/tool/exam_clock_input.html) | 檢查時間記錄追蹤工具 |
 | [台鐵時刻表](https://jieyu166.github.io/rad-workflow/tool/timetable.html) | 西部幹線平日時刻表（高雄–新營，含沙崙支線） |
@@ -37,6 +38,22 @@ node tests/test_ldct_report.cjs
 ```
 
 測試以合成資料在 headless Edge 執行，Claude 回應由測試替代，不使用真實 API Key 或傳送病患資料；不涵蓋真實 Claude 判讀品質、系統列印對話框或完整臨床規則驗證。
+
+## 腹部超音波 放射師勾選表
+
+以瀏覽器開啟 `tool/abd-us-tech-form.html`。用來取代放射師手寫交給醫師的紙本記錄。
+
+- 每個器官預設正常，勾選異常時才展開左右、大小、segment、Srs/Img 等欄位。
+- 選項與英文句型依 795 份 19001-1 歷史報告的出現頻率整理，輸出格式與現行報告 findings 相同。
+- 上腹與 Urotract 可切換；Urotract 選「男」才出現攝護腺，填三軸（mm）自動計算體積（×0.52）。
+- Others（胸水、腹水、腹股溝疝氣、腎上腺病灶、自行輸入）沒勾就不輸出；底部備註原樣附在 `Technologist notes:` 之下。
+- 不產生 impression，也不儲存任何病人資料；按「清除／下一位」回到預設。
+
+設計與計畫：`docs/superpowers/specs/2026-12-08-abd-us-tech-form-design.md`、`docs/superpowers/plans/2026-12-08-abd-us-tech-form.md`。
+
+```powershell
+node tests/test_abd_us_tech_form.cjs
+```
 
 ## AHK Scripts
 
