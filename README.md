@@ -19,7 +19,7 @@
 | [LDCT 報告輔助工具](https://jieyu166.github.io/rad-workflow/tool/ldct-report.html) | LDCT 肺癌篩檢報告產生器 |
 | [腹部超音波 放射師勾選表](https://jieyu166.github.io/rad-workflow/tool/abd-us-tech-form.html) | 放射師勾選腹超（上腹／Urotract）發現，產生英文 findings 純文字供醫師複製（無紙化） |
 | [乳房超音波 放射師勾選表](https://jieyu166.github.io/rad-workflow/tool/breast-us-tech-form.html) | 右乳在左、左乳在右，勾選 cyst／nodule／dilated duct 並填位置與備註，含腋下淋巴、91 乳篩後續檢查勾選，產生純文字供醫師複製（無紙化） |
-| [甲狀腺超音波 放射師勾選表](https://jieyu166.github.io/rad-workflow/tool/thyroid-us-tech-form.html) | 右葉在左、左葉在右，勾選 cyst／nodule 填位置；頸部淋巴、唾液腺（正常／異常）與其他頸部發現，產生純文字（無紙化） |
+| [甲狀腺超音波 放射師勾選表](https://jieyu166.github.io/rad-workflow/tool/thyroid-us-tech-form.html) | 右葉在左、峽部在中、左葉在右，勾選 cyst／nodule 填位置，峽部可填大小；頸部淋巴、唾液腺（正常／異常）與其他頸部發現，產生純文字（無紙化） |
 | [探頭切面模擬器](https://jieyu166.github.io/rad-workflow/tool/us-probe-ct-plane.html) | 超音波探頭擺位 → 對應的 CT 重組切面（可載入 DICOM） |
 | [Rad Tracker](https://jieyu166.github.io/rad-workflow/tool/exam_clock_input.html) | 檢查時間記錄追蹤工具 |
 | [台鐵時刻表](https://jieyu166.github.io/rad-workflow/tool/timetable.html) | 西部幹線平日時刻表（高雄–新營，含沙崙支線） |
@@ -77,8 +77,9 @@ node tests/test_breast_us_tech_form.cjs
 
 以瀏覽器開啟 `tool/thyroid-us-tech-form.html`。
 
-- 甲狀腺分左右兩欄，左欄是右葉、右欄是左葉。
-- 每葉可勾選 Cyst、Nodule，後面的欄位填位置與大小，打字就會自動勾選；每葉各有一個備註欄。
+- 甲狀腺分三欄：左欄右葉、中間峽部（isthmus）、右欄左葉。
+- 每欄可勾選 Cyst、Nodule，後面的欄位填位置與大小，打字就會自動勾選；每欄各有一個備註欄。峽部另有「大小」欄，輸出為 `Size: ...`。
+- 輸出順序：右葉、左葉、峽部。
 - 甲狀腺下方依序是頸部淋巴結、唾液腺，每側都預設「正常」，可改選異常並填位置。
 - 最下方「其他頸部發現」一行一項，沒填就不輸出。
 - 輸出 CRLF 純文字，不儲存病人資料。

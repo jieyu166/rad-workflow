@@ -21,6 +21,10 @@
   .card h2 small, .card h3 { color: var(--muted); font-weight: normal; font-size: 13px; }
   .card h3 { font-size: 15px; margin: 0 0 6px; }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  #thyroid { grid-template-columns: 1fr 0.8fr 1fr; }
+  #thyroid .item > label { width: 120px; }
+  .size-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; color: var(--muted); font-size: 13px; }
+  .size-row input { width: 110px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 4px; font-size: 14px; }
   .item { display: flex; align-items: center; gap: 10px; padding: 8px; border: 1px solid var(--line);
           border-radius: 6px; margin-bottom: 8px; background: #f6f8fa; }
   .item.on { background: var(--ab-bg); border-color: #f0b072; }
@@ -36,13 +40,13 @@
   #toast { color: #1a7f37; font-size: 13px; }
   #output { margin: 0; white-space: pre-wrap; font-family: Consolas, "Courier New", monospace; font-size: 13px;
             padding: 8px; border: 1px solid var(--line); border-radius: 6px; min-height: 120px; }
-  @media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }
+  @media (max-width: 900px) { .cols, #thyroid { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
 <header>
   <h1>甲狀腺超音波 放射師勾選表</h1>
-  <span class="hint">右側在左、左側在右（同影像方向）；位置欄打字會自動勾選</span>
+  <span class="hint">右側在左、左側在右（同影像方向）；峽部在中間；位置欄打字會自動勾選</span>
 </header>
 <main>
   <div class="cols" id="thyroid"></div>
@@ -72,6 +76,10 @@
 // Display order: right side first (left column), as on the images.
 const SIDES = [{ id: 'R', title: 'Right', lobe: 'Right thyroid lobe', name: '右葉 Right lobe' },
                { id: 'L', title: 'Left', lobe: 'Left thyroid lobe', name: '左葉 Left lobe' }];
+const ISTHMUS = { id: 'M', lobe: 'Isthmus', name: '峽部 Isthmus' };
+// Screen order puts the isthmus in the middle; report order lists it after both lobes.
+const SCREEN_PARTS = [SIDES[0], ISTHMUS, SIDES[1]];
+const REPORT_PARTS = [SIDES[0], SIDES[1], ISTHMUS];
 const ITEMS = [{ id: 'cyst', label: '囊腫 Cyst', text: 'Cyst' },
                { id: 'nodule', label: '結節 Nodule', text: 'Nodule' }];
 // Normal/abnormal groups below the thyroid.
@@ -85,14 +93,15 @@ const GROUPS = [
 ];
 const NONE = 'No cyst or nodule noted';
 
-// state = { thyroid: { R: { items: { cyst: { on, loc } }, notes } }, groups: { ln: { R: { ab, loc } } }, other }
+// state = { thyroid: { R|L|M: { items: { cyst: { on, loc } }, notes } }, isthmusSize, groups: { ln: { R: { ab, loc } } }, other }
 function buildFindings(state) {
   const EOL = '\r\n';
   const bullets = lines => lines.map(x => '- ' + x).join(EOL);
   const blocks = ['Thyroid sonography:'];
-  for (const side of SIDES) {
+  for (const side of REPORT_PARTS) {
     const s = state.thyroid[side.id];
     const lines = [];
+    const size = side === ISTHMUS ? String(state.isthmusSize || '').trim() : '';
     for (const it of ITEMS) {
       const v = s.items[it.id];
       if (!v || !v.on) continue;
@@ -100,6 +109,7 @@ function buildFindings(state) {
       lines.push(where ? `${it.text}: ${where}` : it.text);
     }
     if (!lines.length) lines.push(NONE);
+    if (size) lines.unshift(`Size: ${size}`);
     const notes = String(s.notes || '').replace(/\r\n?/g, '\n').trim();
     if (notes) lines.push('備註: ' + notes.split('\n').map(x => x.trimEnd()).join(EOL + '  '));
     blocks.push(`${side.lobe}:` + EOL + bullets(lines));
@@ -127,13 +137,14 @@ let currentOutput = '';
 function getOutput() { return currentOutput; }
 
 function renderForm() {
-  $('#thyroid').innerHTML = SIDES.map(side => `
+  $('#thyroid').innerHTML = SCREEN_PARTS.map(side => `
     <section class="card" data-side="${side.id}">
       <h2>${side.name}</h2>
+      ${side === ISTHMUS ? '<div class="size-row">大小 <input type="text" id="isthmusSize" placeholder="例如 0.3 cm"></div>' : ''}
       ${ITEMS.map(it => `
         <div class="item">
           <label><input type="checkbox" data-opt="${side.id}.${it.id}">${it.label}</label>
-          <input type="text" data-loc="${side.id}.${it.id}" placeholder="位置／大小，例如 upper pole, 1.2 cm">
+          <input type="text" data-loc="${side.id}.${it.id}" placeholder="${side === ISTHMUS ? '位置／大小' : '位置／大小，例如 upper pole, 1.2 cm'}">
         </div>`).join('')}
       <label class="notes-label">備註</label>
       <textarea data-notes="${side.id}" placeholder="其他要告訴醫師的內容"></textarea>
@@ -157,8 +168,8 @@ function renderForm() {
 }
 
 function collectState() {
-  const state = { thyroid: {}, groups: {}, other: $('#otherNeck').value };
-  for (const side of SIDES) {
+  const state = { thyroid: {}, isthmusSize: $('#isthmusSize').value, groups: {}, other: $('#otherNeck').value };
+  for (const side of SCREEN_PARTS) {
     const items = {};
     for (const it of ITEMS) {
       items[it.id] = { on: $(`[data-opt="${side.id}.${it.id}"]`).checked, loc: $(`[data-loc="${side.id}.${it.id}"]`).value };

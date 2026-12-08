@@ -24,6 +24,9 @@ const DEFAULT = [
     'Left thyroid lobe:',
     '- No cyst or nodule noted',
     '',
+    'Isthmus:',
+    '- No cyst or nodule noted',
+    '',
     'Neck lymph nodes:',
     '- No abnormal lymph node in bilateral neck',
     '',
@@ -63,7 +66,8 @@ const DEFAULT = [
         const lnL = await p.locator('[data-stbox="ln.L"]').boundingBox();
         const sg = await p.locator('[data-stbox="sg.R"]').boundingBox();
         const other = await p.locator('#otherNeck').boundingBox();
-        assert.ok(r.x < l.x && Math.abs(r.y - l.y) < 5, 'thyroid side by side, right first');
+        const m = await p.locator('[data-side="M"]').boundingBox();
+        assert.ok(r.x < m.x && m.x < l.x && Math.abs(r.y - l.y) < 5 && Math.abs(m.y - r.y) < 5, 'right | isthmus | left');
         assert.ok(lnR.y > r.y + r.height && lnR.x < lnL.x, 'lymph below, right first');
         assert.ok(sg.y > lnR.y, 'salivary below lymph');
         assert.ok(other.y > sg.y, 'other findings below salivary');
@@ -83,6 +87,20 @@ const DEFAULT = [
         assert.ok(t.includes('Right thyroid lobe:\r\n- Cyst\r\n\r\nLeft thyroid lobe:\r\n- Nodule: upper pole, 1.2 cm\r\n'), t);
         await box(p, 'L', 'nodule').uncheck();
         assert.ok((await out(p)).includes('Left thyroid lobe:\r\n- No cyst or nodule noted'));
+    });
+
+    await test('isthmus size, cyst and nodule', async p => {
+        await p.locator('#isthmusSize').fill('0.4 cm');
+        await loc(p, 'M', 'nodule').fill('0.6 cm');
+        assert.ok(await box(p, 'M', 'nodule').isChecked());
+        let t = await out(p);
+        assert.ok(t.includes('Left thyroid lobe:\r\n- No cyst or nodule noted\r\n\r\nIsthmus:\r\n- Size: 0.4 cm\r\n- Nodule: 0.6 cm\r\n\r\nNeck lymph nodes:'), t);
+        await box(p, 'M', 'nodule').uncheck();
+        await box(p, 'M', 'cyst').check();
+        t = await out(p);
+        assert.ok(t.includes('Isthmus:\r\n- Size: 0.4 cm\r\n- Cyst\r\n'), t);
+        await p.locator('#isthmusSize').fill('  ');
+        assert.ok((await out(p)).includes('Isthmus:\r\n- Cyst\r\n'));
     });
 
     await test('abnormal lymph node on one side', async p => {
@@ -117,9 +135,11 @@ const DEFAULT = [
         await box(p, 'R', 'nodule').check();
         await st(p, 'ln.R', 'abnormal').check();
         await p.locator('#otherNeck').fill('x');
+        await p.locator('#isthmusSize').fill('0.3 cm');
         await p.locator('#resetBtn').click();
         assert.equal(await out(p), DEFAULT);
         assert.equal(await p.locator('#otherNeck').inputValue(), '');
+        assert.equal(await p.locator('#isthmusSize').inputValue(), '');
     });
 
     await test('copy keeps CRLF and no storage is used', async p => {
