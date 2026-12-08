@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>乳房超音波 放射師勾選表</title>
+<style>
+  :root {
+    --bg: #f4f6f8; --card: #fff; --line: #d8dee4; --text: #1f2328; --muted: #656d76;
+    --ab: #bc4c00; --ab-bg: #fff1e5; --accent: #0969da;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Microsoft JhengHei", "Noto Sans TC", system-ui, sans-serif;
+         font-size: 15px; background: var(--bg); color: var(--text); }
+  header { display: flex; align-items: center; gap: 16px; padding: 10px 16px; background: #24292f; color: #fff; }
+  header h1 { font-size: 17px; margin: 0; }
+  header .hint { color: #c9d1d9; font-size: 13px; }
+  main { padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+  .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .side { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .side h2 { font-size: 18px; margin: 0 0 10px; }
+  .side h2 small { color: var(--muted); font-weight: normal; font-size: 13px; }
+  .item { display: flex; align-items: center; gap: 10px; padding: 8px; border: 1px solid var(--line);
+          border-radius: 6px; margin-bottom: 8px; background: #f6f8fa; }
+  .item.on { background: var(--ab-bg); border-color: #f0b072; }
+  .item label { width: 170px; flex: none; cursor: pointer; user-select: none; }
+  .item label input { margin: 0 6px 0 0; vertical-align: -2px; }
+  .item input[type=text] { flex: 1; min-width: 0; padding: 5px 8px; border: 1px solid var(--line); border-radius: 4px; font-size: 14px; }
+  .notes-label { display: block; margin: 10px 0 4px; color: var(--muted); font-size: 13px; }
+  textarea { width: 100%; min-height: 70px; font: inherit; padding: 6px; border: 1px solid var(--line); border-radius: 6px; }
+  .out { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .actions { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .actions button { padding: 8px 22px; font-size: 15px; border-radius: 6px; cursor: pointer; border: 1px solid var(--line); background: #fff; }
+  #copyBtn { background: var(--accent); color: #fff; border-color: var(--accent); }
+  #toast { color: #1a7f37; font-size: 13px; }
+  #output { margin: 0; white-space: pre-wrap; font-family: Consolas, "Courier New", monospace; font-size: 13px;
+            padding: 8px; border: 1px solid var(--line); border-radius: 6px; min-height: 120px; }
+  @media (max-width: 760px) { .sides { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>乳房超音波 放射師勾選表</h1>
+  <span class="hint">右乳在左、左乳在右（同影像方向）；位置欄打字會自動勾選</span>
+</header>
+<main>
+  <div class="sides" id="sides"></div>
+  <div class="out">
+    <div class="actions">
+      <button id="copyBtn" type="button">複製文字</button>
+      <button id="resetBtn" type="button">清除／下一位</button>
+      <span id="toast"></span>
+    </div>
+    <pre id="output"></pre>
+  </div>
+</main>
+<script>
+'use strict';
+// Display order: right breast first (left column), as on the images.
+const SIDES = [{ id: 'R', title: 'Right breast', name: '右乳 Right breast' },
+               { id: 'L', title: 'Left breast', name: '左乳 Left breast' }];
+const ITEMS = [{ id: 'cyst', label: '囊腫 Cyst', text: 'Cyst' },
+               { id: 'nodule', label: '結節 Nodule', text: 'Nodule' },
+               { id: 'duct', label: '乳管擴張 Dilated duct', text: 'Dilated duct' }];
+const NONE = 'No cyst, nodule or dilated duct noted';
+
+// state = { R: { items: { cyst: { on, loc } }, notes }, L: {...} }
+function buildFindings(state) {
+  const EOL = '\r\n';
+  const blocks = ['Breast sonography:'];
+  for (const side of SIDES) {
+    const s = state[side.id];
+    const lines = [];
+    for (const it of ITEMS) {
+      const v = s.items[it.id];
+      if (!v || !v.on) continue;
+      const where = String(v.loc || '').trim();
+      lines.push(where ? `${it.text}: ${where}` : it.text);
+    }
+    if (!lines.length) lines.push(NONE);
+    const notes = String(s.notes || '').replace(/\r\n?/g, '\n').trim();
+    if (notes) lines.push('備註: ' + notes.split('\n').map(x => x.trimEnd()).join(EOL + '  '));
+    blocks.push(`${side.title}:` + EOL + lines.map(x => '- ' + x).join(EOL));
+  }
+  return blocks.join(EOL + EOL);
+}
+
+const $ = s => document.querySelector(s);
+let currentOutput = '';
+// <pre>/<textarea> values normalise CRLF, so the exact text lives here.
+function getOutput() { return currentOutput; }
+
+function renderForm() {
+  $('#sides').innerHTML = SIDES.map(side => `
+    <section class="side" data-side="${side.id}">
+      <h2>${side.name}</h2>
+      ${ITEMS.map(it => `
+        <div class="item">
+          <label><input type="checkbox" data-opt="${side.id}.${it.id}">${it.label}</label>
+          <input type="text" data-loc="${side.id}.${it.id}" placeholder="位置，例如 10 o'clock, 2 cm FN">
+        </div>`).join('')}
+      <label class="notes-label">備註</label>
+      <textarea data-notes="${side.id}" placeholder="其他要告訴醫師的內容"></textarea>
+    </section>`).join('');
+}
+
+function collectState() {
+  const state = {};
+  for (const side of SIDES) {
+    const items = {};
+    for (const it of ITEMS) {
+      items[it.id] = { on: $(`[data-opt="${side.id}.${it.id}"]`).checked, loc: $(`[data-loc="${side.id}.${it.id}"]`).value };
+    }
+    state[side.id] = { items, notes: $(`[data-notes="${side.id}"]`).value };
+  }
+  return state;
+}
+
+function refresh() {
+  document.querySelectorAll('[data-opt]').forEach(el => el.closest('.item').classList.toggle('on', el.checked));
+  currentOutput = buildFindings(collectState());
+  $('#output').textContent = currentOutput;
+}
+
+function resetForm() {
+  renderForm();
+  $('#toast').textContent = '';
+  refresh();
+}
+
+async function copyOutput() {
+  const text = getOutput();
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (e) {
+    // Fallback for non-secure intranet pages: the copy event keeps CRLF intact.
+    const onCopy = ev => { ev.clipboardData.setData('text/plain', text); ev.preventDefault(); };
+    document.addEventListener('copy', onCopy);
+    document.execCommand('copy');
+    document.removeEventListener('copy', onCopy);
+  }
+  $('#toast').textContent = '已複製到剪貼簿';
+  setTimeout(() => { $('#toast').textContent = ''; }, 2500);
+}
+
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.matches('[data-loc]') && t.value.trim()) $(`[data-opt="${t.dataset.loc}"]`).checked = true;
+  refresh();
+});
+document.addEventListener('change', refresh);
+$('#copyBtn').addEventListener('click', copyOutput);
+$('#resetBtn').addEventListener('click', resetForm);
+
+resetForm();
+</script>
+</body>
+</html>
