@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>甲狀腺超音波 放射師勾選表</title>
+<style>
+  :root {
+    --bg: #f4f6f8; --card: #fff; --line: #d8dee4; --text: #1f2328; --muted: #656d76;
+    --ab: #bc4c00; --ab-bg: #fff1e5; --accent: #0969da;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Microsoft JhengHei", "Noto Sans TC", system-ui, sans-serif;
+         font-size: 15px; background: var(--bg); color: var(--text); }
+  header { display: flex; align-items: center; gap: 16px; padding: 10px 16px; background: #24292f; color: #fff; }
+  header h1 { font-size: 17px; margin: 0; }
+  header .hint { color: #c9d1d9; font-size: 13px; }
+  main { padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .card h2 { font-size: 18px; margin: 0 0 10px; }
+  .card h2 small, .card h3 { color: var(--muted); font-weight: normal; font-size: 13px; }
+  .card h3 { font-size: 15px; margin: 0 0 6px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .item { display: flex; align-items: center; gap: 10px; padding: 8px; border: 1px solid var(--line);
+          border-radius: 6px; margin-bottom: 8px; background: #f6f8fa; }
+  .item.on { background: var(--ab-bg); border-color: #f0b072; }
+  .item > label, .item .st { width: 190px; flex: none; cursor: pointer; user-select: none; }
+  .item .st label { margin-right: 12px; cursor: pointer; }
+  .item input[type=checkbox], .item input[type=radio] { margin: 0 5px 0 0; vertical-align: -2px; }
+  .item input[type=text] { flex: 1; min-width: 0; padding: 5px 8px; border: 1px solid var(--line); border-radius: 4px; font-size: 14px; }
+  .notes-label { display: block; margin: 10px 0 4px; color: var(--muted); font-size: 13px; }
+  textarea { width: 100%; min-height: 70px; font: inherit; padding: 6px; border: 1px solid var(--line); border-radius: 6px; }
+  .actions { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .actions button { padding: 8px 22px; font-size: 15px; border-radius: 6px; cursor: pointer; border: 1px solid var(--line); background: #fff; }
+  #copyBtn { background: var(--accent); color: #fff; border-color: var(--accent); }
+  #toast { color: #1a7f37; font-size: 13px; }
+  #output { margin: 0; white-space: pre-wrap; font-family: Consolas, "Courier New", monospace; font-size: 13px;
+            padding: 8px; border: 1px solid var(--line); border-radius: 6px; min-height: 120px; }
+  @media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>甲狀腺超音波 放射師勾選表</h1>
+  <span class="hint">右側在左、左側在右（同影像方向）；位置欄打字會自動勾選</span>
+</header>
+<main>
+  <div class="cols" id="thyroid"></div>
+  <section class="card">
+    <h2>頸部淋巴結 Neck lymph nodes <small>（預設正常）</small></h2>
+    <div class="cols" id="ln"></div>
+  </section>
+  <section class="card">
+    <h2>唾液腺 Salivary glands <small>（預設正常）</small></h2>
+    <div class="cols" id="sg"></div>
+  </section>
+  <section class="card">
+    <h2>其他頸部發現 Other neck findings</h2>
+    <textarea id="otherNeck" placeholder="其他頸部 finding，一行一項（沒填就不輸出）"></textarea>
+  </section>
+  <section class="card">
+    <div class="actions">
+      <button id="copyBtn" type="button">複製文字</button>
+      <button id="resetBtn" type="button">清除／下一位</button>
+      <span id="toast"></span>
+    </div>
+    <pre id="output"></pre>
+  </section>
+</main>
+<script>
+'use strict';
+// Display order: right side first (left column), as on the images.
+const SIDES = [{ id: 'R', title: 'Right', lobe: 'Right thyroid lobe', name: '右葉 Right lobe' },
+               { id: 'L', title: 'Left', lobe: 'Left thyroid lobe', name: '左葉 Left lobe' }];
+const ITEMS = [{ id: 'cyst', label: '囊腫 Cyst', text: 'Cyst' },
+               { id: 'nodule', label: '結節 Nodule', text: 'Nodule' }];
+// Normal/abnormal groups below the thyroid.
+const GROUPS = [
+  { id: 'ln', title: 'Neck lymph nodes', side: s => `${s === 'R' ? '右' : '左'}側頸部`, abLabel: '異常淋巴',
+    allNormal: 'No abnormal lymph node in bilateral neck', normal: 'No abnormal lymph node', abnormal: 'Abnormal lymph node',
+    ph: '位置／大小，例如 level III, 1.0 cm' },
+  { id: 'sg', title: 'Salivary glands', side: s => `${s === 'R' ? '右' : '左'}側唾液腺`, abLabel: '異常',
+    allNormal: 'No abnormality of bilateral salivary glands', normal: 'Normal', abnormal: 'Abnormal',
+    ph: '腺體／描述，例如 parotid, 0.8 cm nodule' },
+];
+const NONE = 'No cyst or nodule noted';
+
+// state = { thyroid: { R: { items: { cyst: { on, loc } }, notes } }, groups: { ln: { R: { ab, loc } } }, other }
+function buildFindings(state) {
+  const EOL = '\r\n';
+  const bullets = lines => lines.map(x => '- ' + x).join(EOL);
+  const blocks = ['Thyroid sonography:'];
+  for (const side of SIDES) {
+    const s = state.thyroid[side.id];
+    const lines = [];
+    for (const it of ITEMS) {
+      const v = s.items[it.id];
+      if (!v || !v.on) continue;
+      const where = String(v.loc || '').trim();
+      lines.push(where ? `${it.text}: ${where}` : it.text);
+    }
+    if (!lines.length) lines.push(NONE);
+    const notes = String(s.notes || '').replace(/\r\n?/g, '\n').trim();
+    if (notes) lines.push('備註: ' + notes.split('\n').map(x => x.trimEnd()).join(EOL + '  '));
+    blocks.push(`${side.lobe}:` + EOL + bullets(lines));
+  }
+  for (const g of GROUPS) {
+    const gs = state.groups[g.id];
+    const lines = SIDES.some(s => gs[s.id].ab)
+      ? SIDES.map(s => {
+          const v = gs[s.id];
+          if (!v.ab) return `${s.title}: ${g.normal}`;
+          const where = String(v.loc || '').trim();
+          return `${s.title}: ${g.abnormal}` + (where ? `: ${where}` : '');
+        })
+      : [g.allNormal];
+    blocks.push(`${g.title}:` + EOL + bullets(lines));
+  }
+  const other = String(state.other || '').replace(/\r\n?/g, '\n').split('\n').map(x => x.trim()).filter(Boolean);
+  if (other.length) blocks.push('Other neck findings:' + EOL + bullets(other));
+  return blocks.join(EOL + EOL);
+}
+
+const $ = s => document.querySelector(s);
+let currentOutput = '';
+// <pre>/<textarea> values normalise CRLF, so the exact text lives here.
+function getOutput() { return currentOutput; }
+
+function renderForm() {
+  $('#thyroid').innerHTML = SIDES.map(side => `
+    <section class="card" data-side="${side.id}">
+      <h2>${side.name}</h2>
+      ${ITEMS.map(it => `
+        <div class="item">
+          <label><input type="checkbox" data-opt="${side.id}.${it.id}">${it.label}</label>
+          <input type="text" data-loc="${side.id}.${it.id}" placeholder="位置／大小，例如 upper pole, 1.2 cm">
+        </div>`).join('')}
+      <label class="notes-label">備註</label>
+      <textarea data-notes="${side.id}" placeholder="其他要告訴醫師的內容"></textarea>
+    </section>`).join('');
+  for (const g of GROUPS) {
+    $('#' + g.id).innerHTML = SIDES.map(side => {
+      const key = `${g.id}.${side.id}`;
+      return `
+      <div>
+        <h3>${g.side(side.id)}</h3>
+        <div class="item" data-stbox="${key}">
+          <span class="st">
+            <label><input type="radio" name="${key}" data-st="${key}" value="normal" checked>正常</label>
+            <label><input type="radio" name="${key}" data-st="${key}" value="abnormal">${g.abLabel}</label>
+          </span>
+          <input type="text" data-stloc="${key}" placeholder="${g.ph}">
+        </div>
+      </div>`;
+    }).join('');
+  }
+}
+
+function collectState() {
+  const state = { thyroid: {}, groups: {}, other: $('#otherNeck').value };
+  for (const side of SIDES) {
+    const items = {};
+    for (const it of ITEMS) {
+      items[it.id] = { on: $(`[data-opt="${side.id}.${it.id}"]`).checked, loc: $(`[data-loc="${side.id}.${it.id}"]`).value };
+    }
+    state.thyroid[side.id] = { items, notes: $(`[data-notes="${side.id}"]`).value };
+  }
+  for (const g of GROUPS) {
+    state.groups[g.id] = {};
+    for (const side of SIDES) {
+      const key = `${g.id}.${side.id}`;
+      state.groups[g.id][side.id] = { ab: $(`[data-st="${key}"][value="abnormal"]`).checked, loc: $(`[data-stloc="${key}"]`).value };
+    }
+  }
+  return state;
+}
+
+function refresh() {
+  document.querySelectorAll('[data-opt]').forEach(el => el.closest('.item').classList.toggle('on', el.checked));
+  document.querySelectorAll('[data-st][value="abnormal"]').forEach(el => el.closest('.item').classList.toggle('on', el.checked));
+  currentOutput = buildFindings(collectState());
+  $('#output').textContent = currentOutput;
+}
+
+function resetForm() {
+  renderForm();
+  $('#otherNeck').value = '';
+  $('#toast').textContent = '';
+  refresh();
+}
+
+async function copyOutput() {
+  const text = getOutput();
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (e) {
+    // Fallback for non-secure intranet pages: the copy event keeps CRLF intact.
+    const onCopy = ev => { ev.clipboardData.setData('text/plain', text); ev.preventDefault(); };
+    document.addEventListener('copy', onCopy);
+    document.execCommand('copy');
+    document.removeEventListener('copy', onCopy);
+  }
+  $('#toast').textContent = '已複製到剪貼簿';
+  setTimeout(() => { $('#toast').textContent = ''; }, 2500);
+}
+
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.matches('[data-loc]') && t.value.trim()) $(`[data-opt="${t.dataset.loc}"]`).checked = true;
+  if (t.matches('[data-stloc]') && t.value.trim()) $(`[data-st="${t.dataset.stloc}"][value="abnormal"]`).checked = true;
+  refresh();
+});
+document.addEventListener('change', refresh);
+$('#copyBtn').addEventListener('click', copyOutput);
+$('#resetBtn').addEventListener('click', resetForm);
+
+resetForm();
+</script>
+</body>
+</html>
