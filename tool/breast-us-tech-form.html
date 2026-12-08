@@ -28,6 +28,14 @@
   .item input[type=text] { flex: 1; min-width: 0; padding: 5px 8px; border: 1px solid var(--line); border-radius: 4px; font-size: 14px; }
   .notes-label { display: block; margin: 10px 0 4px; color: var(--muted); font-size: 13px; }
   textarea { width: 100%; min-height: 70px; font: inherit; padding: 6px; border: 1px solid var(--line); border-radius: 6px; }
+  .lymph { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .lymph h2 { font-size: 18px; margin: 0 0 10px; }
+  .lymph .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .lymph .cols h3 { font-size: 15px; margin: 0 0 6px; color: var(--muted); font-weight: normal; }
+  .item label.ln { width: 210px; }
+  .flag { margin-left: auto; padding: 4px 12px; border-radius: 6px; background: #fff; color: var(--text); cursor: pointer; user-select: none; font-weight: bold; }
+  .flag:has(input:checked) { background: #ffd8b5; color: #953800; }
+  .flag input { margin: 0 6px 0 0; vertical-align: -2px; }
   .out { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
   .actions { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
   .actions button { padding: 8px 22px; font-size: 15px; border-radius: 6px; cursor: pointer; border: 1px solid var(--line); background: #fff; }
@@ -35,16 +43,21 @@
   #toast { color: #1a7f37; font-size: 13px; }
   #output { margin: 0; white-space: pre-wrap; font-family: Consolas, "Courier New", monospace; font-size: 13px;
             padding: 8px; border: 1px solid var(--line); border-radius: 6px; min-height: 120px; }
-  @media (max-width: 760px) { .sides { grid-template-columns: 1fr; } }
+  @media (max-width: 760px) { .sides, .lymph .cols { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
 <header>
   <h1>乳房超音波 放射師勾選表</h1>
   <span class="hint">右乳在左、左乳在右（同影像方向）；位置欄打字會自動勾選</span>
+  <label class="flag"><input type="checkbox" id="flag91">91 乳篩後續檢查</label>
 </header>
 <main>
   <div class="sides" id="sides"></div>
+  <section class="lymph">
+    <h2>淋巴結 Axillary lymph nodes <small style="color:var(--muted);font-weight:normal;font-size:13px">（預設正常）</small></h2>
+    <div class="cols" id="lymph"></div>
+  </section>
   <div class="out">
     <div class="actions">
       <button id="copyBtn" type="button">複製文字</button>
@@ -63,11 +76,14 @@ const ITEMS = [{ id: 'cyst', label: '囊腫 Cyst', text: 'Cyst' },
                { id: 'nodule', label: '結節 Nodule', text: 'Nodule' },
                { id: 'duct', label: '乳管擴張 Dilated duct', text: 'Dilated duct' }];
 const NONE = 'No cyst, nodule or dilated duct noted';
+const FLAG_91 = '91 乳篩後續檢查 (screening mammography follow-up)';
+const AXILLA = [{ id: 'R', title: 'Right', name: '右側腋下 Right axilla' },
+                { id: 'L', title: 'Left', name: '左側腋下 Left axilla' }];
 
 // state = { R: { items: { cyst: { on, loc } }, notes }, L: {...} }
 function buildFindings(state) {
   const EOL = '\r\n';
-  const blocks = ['Breast sonography:'];
+  const blocks = ['Breast sonography:' + (state.flag91 ? EOL + '- ' + FLAG_91 : '')];
   for (const side of SIDES) {
     const s = state[side.id];
     const lines = [];
@@ -82,6 +98,16 @@ function buildFindings(state) {
     if (notes) lines.push('備註: ' + notes.split('\n').map(x => x.trimEnd()).join(EOL + '  '));
     blocks.push(`${side.title}:` + EOL + lines.map(x => '- ' + x).join(EOL));
   }
+  const ln = state.ln || {};
+  const lnLines = AXILLA.some(a => ln[a.id] && ln[a.id].on)
+    ? AXILLA.map(a => {
+        const v = ln[a.id] || {};
+        if (!v.on) return `${a.title}: No abnormal lymph node`;
+        const where = String(v.loc || '').trim();
+        return `${a.title}: Abnormal lymph node` + (where ? `: ${where}` : '');
+      })
+    : ['No abnormal lymph node in bilateral axillae'];
+  blocks.push('Axillary lymph nodes:' + EOL + lnLines.map(x => '- ' + x).join(EOL));
   return blocks.join(EOL + EOL);
 }
 
@@ -102,10 +128,19 @@ function renderForm() {
       <label class="notes-label">備註</label>
       <textarea data-notes="${side.id}" placeholder="其他要告訴醫師的內容"></textarea>
     </section>`).join('');
+  $('#lymph').innerHTML = AXILLA.map(a => `
+    <div data-ln="${a.id}">
+      <h3>${a.name}</h3>
+      <div class="item">
+        <label class="ln"><input type="checkbox" data-lnopt="${a.id}">異常淋巴結 Abnormal LN</label>
+        <input type="text" data-lnloc="${a.id}" placeholder="位置／大小，例如 level I, 1.5 cm">
+      </div>
+    </div>`).join('');
 }
 
 function collectState() {
-  const state = {};
+  const state = { flag91: $('#flag91').checked, ln: {} };
+  for (const a of AXILLA) state.ln[a.id] = { on: $(`[data-lnopt="${a.id}"]`).checked, loc: $(`[data-lnloc="${a.id}"]`).value };
   for (const side of SIDES) {
     const items = {};
     for (const it of ITEMS) {
@@ -117,13 +152,14 @@ function collectState() {
 }
 
 function refresh() {
-  document.querySelectorAll('[data-opt]').forEach(el => el.closest('.item').classList.toggle('on', el.checked));
+  document.querySelectorAll('[data-opt], [data-lnopt]').forEach(el => el.closest('.item').classList.toggle('on', el.checked));
   currentOutput = buildFindings(collectState());
   $('#output').textContent = currentOutput;
 }
 
 function resetForm() {
   renderForm();
+  $('#flag91').checked = false;
   $('#toast').textContent = '';
   refresh();
 }
@@ -146,6 +182,7 @@ async function copyOutput() {
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.matches('[data-loc]') && t.value.trim()) $(`[data-opt="${t.dataset.loc}"]`).checked = true;
+  if (t.matches('[data-lnloc]') && t.value.trim()) $(`[data-lnopt="${t.dataset.lnloc}"]`).checked = true;
   refresh();
 });
 document.addEventListener('change', refresh);

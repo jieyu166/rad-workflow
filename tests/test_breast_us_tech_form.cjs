@@ -46,7 +46,8 @@ const loc = (p, side, item) => p.locator(`[data-loc="${side}.${item}"]`);
 
     await test('default output lists both breasts with no finding', async p => {
         const t = await out(p);
-        assert.equal(t, 'Breast sonography:\r\n\r\nRight breast:\r\n- No cyst, nodule or dilated duct noted\r\n\r\nLeft breast:\r\n- No cyst, nodule or dilated duct noted');
+        assert.equal(t, 'Breast sonography:\r\n\r\nRight breast:\r\n- No cyst, nodule or dilated duct noted\r\n\r\nLeft breast:\r\n- No cyst, nodule or dilated duct noted'
+            + '\r\n\r\nAxillary lymph nodes:\r\n- No abnormal lymph node in bilateral axillae');
     });
 
     await test('checked items print with typed location', async p => {
@@ -84,6 +85,38 @@ const loc = (p, side, item) => p.locator(`[data-loc="${side}.${item}"]`);
         assert.equal(await out(p), initial);
         assert.equal(await p.locator('[data-notes="L"]').inputValue(), '');
         assert.equal(await p.locator('[data-loc]').evaluateAll(els => els.filter(e => e.value).length), 0);
+    });
+
+    await test('lymph node section sits below the breasts, right on the left', async p => {
+        const breast = await p.locator('[data-side="R"]').boundingBox();
+        const r = await p.locator('[data-ln="R"]').boundingBox();
+        const l = await p.locator('[data-ln="L"]').boundingBox();
+        assert.ok(r.y > breast.y + breast.height, 'below breasts');
+        assert.ok(r.x < l.x, 'right axilla on the left');
+    });
+
+    await test('abnormal lymph node on one side with location', async p => {
+        await p.locator('[data-lnloc="L"]').fill('level I, 1.5 cm, loss of fatty hilum');
+        assert.ok(await p.locator('[data-lnopt="L"]').isChecked());
+        let t = await out(p);
+        assert.ok(t.endsWith('Axillary lymph nodes:\r\n- Right: No abnormal lymph node\r\n- Left: Abnormal lymph node: level I, 1.5 cm, loss of fatty hilum'), t);
+        await p.locator('[data-lnopt="R"]').check();
+        t = await out(p);
+        assert.ok(t.includes('- Right: Abnormal lymph node\r\n'), t);
+        await p.locator('[data-lnopt="L"]').uncheck();
+        await p.locator('[data-lnopt="R"]').uncheck();
+        assert.ok((await out(p)).endsWith('- No abnormal lymph node in bilateral axillae'));
+    });
+
+    await test('91 screening follow-up flag goes right after the header', async p => {
+        await p.locator('#flag91').check();
+        let t = await out(p);
+        assert.ok(t.startsWith('Breast sonography:\r\n- 91 乳篩後續檢查 (screening mammography follow-up)\r\n\r\nRight breast:'), t);
+        await p.locator('#flag91').uncheck();
+        assert.ok(!(await out(p)).includes('91'));
+        await p.locator('#flag91').check();
+        await p.locator('#resetBtn').click();
+        assert.ok(!(await p.locator('#flag91').isChecked()));
     });
 
     await test('copy keeps CRLF and no storage is used', async p => {

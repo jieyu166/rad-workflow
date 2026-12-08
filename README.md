@@ -18,7 +18,7 @@
 | [字幕對齊工具](https://jieyu166.github.io/rad-workflow/tool/video-player-with-2subtitles.html) | 雙字幕影片播放與對齊 |
 | [LDCT 報告輔助工具](https://jieyu166.github.io/rad-workflow/tool/ldct-report.html) | LDCT 肺癌篩檢報告產生器 |
 | [腹部超音波 放射師勾選表](https://jieyu166.github.io/rad-workflow/tool/abd-us-tech-form.html) | 放射師勾選腹超（上腹／Urotract）發現，產生英文 findings 純文字供醫師複製（無紙化） |
-| [乳房超音波 放射師勾選表](https://jieyu166.github.io/rad-workflow/tool/breast-us-tech-form.html) | 右乳在左、左乳在右，勾選 cyst／nodule／dilated duct 並填位置與備註，產生純文字供醫師複製（無紙化） |
+| [乳房超音波 放射師勾選表](https://jieyu166.github.io/rad-workflow/tool/breast-us-tech-form.html) | 右乳在左、左乳在右，勾選 cyst／nodule／dilated duct 並填位置與備註，含腋下淋巴、91 乳篩後續檢查勾選，產生純文字供醫師複製（無紙化） |
 | [探頭切面模擬器](https://jieyu166.github.io/rad-workflow/tool/us-probe-ct-plane.html) | 超音波探頭擺位 → 對應的 CT 重組切面（可載入 DICOM） |
 | [Rad Tracker](https://jieyu166.github.io/rad-workflow/tool/exam_clock_input.html) | 檢查時間記錄追蹤工具 |
 | [台鐵時刻表](https://jieyu166.github.io/rad-workflow/tool/timetable.html) | 西部幹線平日時刻表（高雄–新營，含沙崙支線） |
@@ -63,6 +63,8 @@ node tests/test_abd_us_tech_form.cjs
 - 左欄是右乳、右欄是左乳，與影像方向一致。
 - 每側可勾選 Cyst、Nodule、Dilated duct，各項後面的欄位填位置，打字就會自動勾選。
 - 每側另有備註欄。
+- 下方有腋下淋巴結 section，左欄是右側、右欄是左側，預設正常；勾「異常淋巴結」或在欄位內打字，就會輸出位置與大小。
+- 右上角可勾「91 乳篩後續檢查」，勾選後會在輸出標題下多一行標示。
 - 都沒勾的一側輸出 `No cyst, nodule or dilated duct noted`。
 - 輸出為 CRLF 純文字，不儲存病人資料。
 
