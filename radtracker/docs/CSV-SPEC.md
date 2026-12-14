@@ -34,6 +34,7 @@
 | 28 | weighted_pts | 加權點值 |
 
 > ⚠ **PII 欄位**：col2 姓名、col25 身份證號、col26 生日、col1 病歷號皆為病患識別資料 → CSV 一律 gitignore、輸出（含病歷號）勿 commit/外傳。
+> 現行匯出已去識別化（2026-12-14 使用者確認、1151213_CL.csv 實查：col2／col25／col26 全為空白），只剩 col1 病歷號；病歷號仍視同 PII，規則不變。
 
 #### case_id 分組邏輯
 - 同一 case_id 的多筆 rows = 1 份邏輯案件
