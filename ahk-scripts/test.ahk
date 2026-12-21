@@ -1249,6 +1249,7 @@ XButton1::
     Menu, XB1Menu, Add, 置頂, XB1_OnTop
     Menu, XB1Menu, Add, 複製 Gemini API Key (&M), XB1_CopyGeminiKey
 	Menu, XB1Menu, Add, 複製 Claude API Key (&K), XB1_CopyClaudeKey
+	Menu, XB1Menu, Add, 複製 GPT API Key (&P), XB1_CopyGPTKey
     Menu, XB1Menu, Add, 重新載入腳本 (&E), XB1_Reload
     
     ; 顯示選單
@@ -1342,6 +1343,16 @@ XB1_CopyClaudeKey:
     } else {
         Clipboard := API_KEY3
         TrayTip, XButton1, Claude API Key 已複製到剪貼簿, 2, 1
+    }
+return
+
+; 複製 GPT (OpenAI) API Key 到剪貼簿（API_KEY / INI [AI] APIKey）
+XB1_CopyGPTKey:
+    if (Trim(API_KEY) = "") {
+        TrayTip, XButton1, GPT API Key 未設定！`n請先在設定管理器中設定, 3, 2
+    } else {
+        Clipboard := Trim(API_KEY)
+        TrayTip, XButton1, GPT API Key 已複製到剪貼簿, 2, 1
     }
 return
 
