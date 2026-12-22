@@ -136,6 +136,7 @@ return
 HotstringMenuV("A","MenuShortcut","Mild esophagitis.","esophageal wall thickening")
 return
 :O:int::Interval _ double J removal.
+:O:iud::IUD in pelvic cavity. 
 
 
 ;============================================================================================

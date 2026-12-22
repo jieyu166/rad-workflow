@@ -1248,8 +1248,8 @@ XButton1::
 	Menu, XB1Menu, Add, KMU專案用, HGH_Build
     Menu, XB1Menu, Add, 置頂, XB1_OnTop
     Menu, XB1Menu, Add, 複製 Gemini API Key (&M), XB1_CopyGeminiKey
-	Menu, XB1Menu, Add, 複製 Claude API Key (&K), XB1_CopyClaudeKey
 	Menu, XB1Menu, Add, 複製 GPT API Key (&P), XB1_CopyGPTKey
+	Menu, XB1Menu, Add, 複製 Claude API Key (&K), XB1_CopyClaudeKey
     Menu, XB1Menu, Add, 重新載入腳本 (&E), XB1_Reload
     
     ; 顯示選單
