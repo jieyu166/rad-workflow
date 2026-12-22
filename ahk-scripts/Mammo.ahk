@@ -793,14 +793,9 @@ GetBMD()
 		hasrad:=1
 	}
 	
-	; 自動產生比較文字（如果有前次掃描資料）
-	compText := GenerateComparisonText()
-	if(compText != "")
-	{
-		StoredTextAdd(compText)
-		StoredTextNewLine()
-	}
+	; Title + classification first, then the comparison result (if a previous scan exists)
 	SendBMDJudge2(Gender, useT, Lspine_Z, Lspine_T, Neck_Z, Neck_T, Hip_Z, Hip_T, Radius_Z, Radius_T)
+	StoredTextAdd(GenerateComparisonText())
 	SendBMDFormHead2(useT, PtAge, PtGender, MP, haslspine, hasfneck, hasthip, hasrad)
 	SendBMDResult2(PtGender, useT, LspineStr, Lspine_Z, Lspine_T, Lspine_BMD, Neck_Z, Neck_T, Neck_BMD, Hip_Z, Hip_T, Hip_BMD, Radius_Z, Radius_T, Radius_BMD, haslspine, hasfneck, hasthip, hasrad)  ; 傳入 has 變數
 
@@ -976,6 +971,7 @@ SendBMDResult2(Gender, useT, LspineStr, Lspine_Z, Lspine_T, Lspine_BMD, Neck_Z, 
 
 SendBMDJudge2(Gender, useT, Lspine_Z, Lspine_T, Neck_Z, Neck_T, Hip_Z, Hip_T, Radius_Z, Radius_T)
 {
+	global HasComparison
 	; ScoreRange: T 0: normal, 1: -1.0~-2.5 2: <-2.5 Z: 0: >-2 1:<=-2
     ScoreRange := 0
     
@@ -1066,7 +1062,8 @@ SendBMDJudge2(Gender, useT, Lspine_Z, Lspine_T, Neck_Z, Neck_T, Hip_Z, Hip_T, Ra
         }
     }
 	
-	StoredTextAdd("Baseline Densitometric assessment:")
+	; One title only: Serial when a previous scan exists, otherwise Baseline
+	StoredTextAdd(HasComparison ? "Serial Densitometric assessment:" : "Baseline Densitometric assessment:")
 	StoredTextNewLine()
 	if(useT)
 	{
@@ -1468,7 +1465,7 @@ FormatDICOMDate(dateStr)
 	return dateStr
 }
 
-; 產生自動比較文字（Serial Densitometric assessment）
+; 產生自動比較文字（只有比較結果，不含標題；標題由 SendBMDJudge2 輸出）
 ; 以 "BMD Change vs Previous" 尾端是否有 "*" 判斷顯著性
 ; Hip 有 Total 和 Neck 兩個區域分別判斷
 ; 有 "*" 且數值為負 → significantly decreased
@@ -1483,7 +1480,7 @@ GenerateComparisonText()
 	if(!HasComparison)
 		return ""
 
-	text := "Serial Densitometric assessment:`r`n"
+	text := ""
 
 	increasedRegions := ""
 	decreasedRegions := ""
@@ -1540,12 +1537,11 @@ GenerateComparisonText()
 
 	; 產生文字
 	if(!anySignificant)
-		text .= "The interval change of BMD is statistically stationary."
+		text .= "The interval change of BMD is statistically stationary.`r`n"
 	if(increasedRegions != "")
-		text .= "The interval change of BMD is statistically significantly increased at " increasedRegions "."
+		text .= "The interval change of BMD is statistically significantly increased at " increasedRegions ".`r`n"
 	if(decreasedRegions != "")
-		text .= "The interval change of BMD is statistically significantly decreased at " decreasedRegions "."
-	text .= "`r`n"
+		text .= "The interval change of BMD is statistically significantly decreased at " decreasedRegions ".`r`n"
 	; 加入比較日期
 	;if(prevDate != ""){
 	;	formattedDate := FormatDICOMDate(prevDate)
@@ -1615,7 +1611,7 @@ BMDWin_CompareOld:
     ; 檢查是否已有自動擷取的比較資料（來自 GetBMD）
     if(HasComparison)
     {
-        compareText := GenerateComparisonText()
+        compareText := "Serial Densitometric assessment:`r`n" . GenerateComparisonText()
     }
     else
     {
