@@ -1,4 +1,4 @@
-"""usaigui must decode the LLM reply as UTF-8 even when the server names no charset. Local stub only."""
+"""usaigui and AI_FindOpen must decode the LLM reply as UTF-8 even when the server names no charset. Local stub only."""
 import http.server
 import json
 import os
@@ -38,7 +38,7 @@ ExitApp
 
 @unittest.skipUnless(Path(os.environ.get('AHK_V1_EXE', '')).is_file(), 'AHK_V1_EXE not set')
 class EncodingTests(unittest.TestCase):
-    def analyze(self, status, body, content_type):
+    def serve(self, status, body, content_type):
         class Handler(http.server.BaseHTTPRequestHandler):
             def do_POST(self):
                 self.rfile.read(int(self.headers['Content-Length']))
@@ -55,11 +55,15 @@ class EncodingTests(unittest.TestCase):
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
+        return 'http://127.0.0.1:%d/' % server.server_port
+
+    def analyze(self, status, body, content_type):
+        url = self.serve(status, body, content_type)
         source = SOURCE.read_text(encoding='utf-8-sig')
         start = function(source, 'StartOpenAIBackgroundJob')
         real = 'https://api.openai.com/v1/responses'
         self.assertEqual(start.count(real), 1)
-        start = start.replace(real, 'http://127.0.0.1:%d/' % server.server_port)
+        start = start.replace(real, url)
         callback = source[source.index('CheckOpenAIResult:\n'):source.index('\nUSAIPromptFileName(')]
         with tempfile.TemporaryDirectory(prefix='usai-enc-') as td:
             out = Path(td) / 'out.txt'
@@ -76,6 +80,26 @@ class EncodingTests(unittest.TestCase):
         for content_type in ('application/json', 'application/json; charset=utf-8'):
             with self.subTest(content_type):
                 self.assertEqual(self.analyze(200, body, content_type), TEXT)
+
+    def test_ai_findopen_reply_is_utf8(self):
+        """Runs the real status/response lines of I2F_PollResponse."""
+        source = SOURCE.read_text(encoding='utf-8-sig')
+        i = source.index('    status := 0\n    resp := ""\n')
+        read = source[i:source.index('    if (status != 200)', i)]
+        helper = function(source, 'I2F_ResponseUtf8') if 'I2F_ResponseUtf8(whr) {' in source else ''
+        for status, body in ((200, TEXT.encode('utf-8')), (502, b'')):
+            with self.subTest(status), tempfile.TemporaryDirectory(prefix='i2f-enc-') as td:
+                url = self.serve(status, body, 'application/json')
+                out = Path(td) / 'out.txt'
+                script = Path(td) / 't.ahk'
+                script.write_text('#NoEnv\n#NoTrayIcon\n#SingleInstance Off\n'
+                                  'g_I2F_Whr := ComObjCreate("WinHttp.WinHttpRequest.5.1")\n'
+                                  'g_I2F_Whr.Open("POST", "%s", false)\ng_I2F_Whr.Send("x")\n%s\n'
+                                  'FileAppend, %% status . "=" . resp, %s, UTF-8\nExitApp\n%s' % (url, read, out, helper),
+                                  encoding='utf-8-sig')
+                r = subprocess.run([os.environ['AHK_V1_EXE'], '/ErrorStdOut', str(script)], capture_output=True, timeout=25)
+                self.assertEqual(r.returncode, 0, (r.stdout + r.stderr).decode(errors='replace'))
+                self.assertEqual(out.read_text(encoding='utf-8-sig'), '%d=%s' % (status, body.decode('utf-8')))
 
     def test_error_reply_is_readable(self):
         got = self.analyze(400, '{"error":{"message":"\u984d\u5ea6\u4e0d\u8db3"}}'.encode('utf-8'), 'application/json')

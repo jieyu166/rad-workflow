@@ -1176,7 +1176,7 @@ I2F_PollResponse:
     resp := ""
     try {
         status := g_I2F_Whr.Status
-        resp := g_I2F_Whr.ResponseText
+        resp := I2F_ResponseUtf8(g_I2F_Whr)
     } catch e {
         GuiControl, I2F:, I2F_Status, % "請求失敗（" SubStr(e.message, 1, 60) "）"
         return
@@ -1261,6 +1261,25 @@ I2F_HistoryEvent:
     GuiControl, I2F:, I2F_Findings, % item.findings
     GuiControl, I2F:, I2F_Status, % "已還原：" item.time " " item.scenario
 return
+
+; ResponseText decodes as Latin-1 when the server names no charset, so decode the bytes as UTF-8.
+I2F_ResponseUtf8(whr) {
+    local stream, decoded
+    try {
+        stream := ComObjCreate("ADODB.Stream")
+        stream.Type := 1
+        stream.Open()
+        stream.Write(whr.ResponseBody)
+        stream.Position := 0
+        stream.Type := 2
+        stream.Charset := "utf-8"
+        decoded := stream.ReadText()
+        stream.Close()
+        return decoded
+    } catch {
+        return whr.ResponseText   ; empty body
+    }
+}
 
 ; ── 從 OpenAI / Claude 回應中抓 token 數（更新 g_I2F_LastTokens） ──
 ParseTokenUsage(resp) {
