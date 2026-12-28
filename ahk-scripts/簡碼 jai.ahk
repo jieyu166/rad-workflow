@@ -82,6 +82,7 @@ FileEncoding, UTF-8
 #include Abbr.ahk
 #include test.ahk
 #include US.ahk 
+#include USBatch.ahk
 #include Xray.ahk 
 #include Mammo.ahk 
 #include IR.ahk

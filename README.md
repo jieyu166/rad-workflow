@@ -88,6 +88,25 @@ node tests/test_breast_us_tech_form.cjs
 node tests/test_thyroid_us_tech_form.cjs
 ```
 
+## 整批影像分析（AHK，`usbatch;`）
+
+一次處理整個檢查的影像：裁掉上方病人資訊，再把 prompt 和全部影像一起送給 LLM。單張或兩張影像仍用 `usaigui;`。
+
+1. 在 PACS 用「變換／轉換」把整個檢查匯出成 JPG／PNG 到一個資料夾（只放同一位病人）。
+2. 輸入 `usbatch;`，選資料夾，設定切除上方的比例（預設 10%），按「整批裁切」。
+3. 逐張確認沒有姓名、病歷號，勾選確認後才能送出。
+4. 選 prompt（可在視窗內修改）和模型，按「送出分析」，結果可插入報告或複製。
+
+- 原圖不更動；裁切圖存在該資料夾下的 `_deid_時間`，檔名為 `001.jpg` 起。原檔名不會送出，任何一張裁切失敗就全部停止。
+- 一次最多 100 張；只讀選定的那一層資料夾。
+- prompt 放在 `ahk-scripts/usai-prompts/batch/`，新增 `.md` 就會出現在選單；`_common.md` 是共用規則，會加在每個 prompt 前面。
+- 輸出是 AI 草稿，須由醫師逐項核對。影像會傳到 OpenAI 或 Anthropic，使用前須符合醫院規定。
+
+```powershell
+$env:AHK_V1_EXE = 'C:\path\to\AutoHotkeyU64.exe'
+python -m pytest -q tests/test_ahk_usbatch.py
+```
+
 ## AHK Scripts
 
 `ahk-scripts/` 目錄下的 AutoHotkey 腳本，用於放射科報告自動化。
