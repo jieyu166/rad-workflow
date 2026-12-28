@@ -1,7 +1,9 @@
 ﻿# Read-only inventory of the INFINITT client: which ways exist to get many images out at once?
 # Never writes to INFINITT folders, never patches, never sends data. Report goes to .\out\ (git-ignored).
 param(
-    [string[]]$Roots = @('C:\INFINITTG3', 'C:\INFINITT', 'C:\ProgramData\infstarter'),
+    # The viewer folder carries a version suffix on some PCs (e.g. C:\INFINITT30115).
+    [string]$RootPattern = 'C:\INFINITT*',
+    [string[]]$Roots = @(@(Get-ChildItem -Path $RootPattern -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }) + 'C:\ProgramData\infstarter'),
     [string]$OutDir = (Join-Path $PSScriptRoot 'out'),
     [int]$RecentMinutes = 15
 )
@@ -169,7 +171,9 @@ $recent | Group-Object DirectoryName, Extension | Sort-Object Count -Descending 
 }
 
 Add-Head '6. PACS 程式的連線（判斷走 HTTP 或 DICOM）'
-Get-Process -Name 'G3PACS', 'G3Launcher', 'G3Worklist' -ErrorAction SilentlyContinue | ForEach-Object {
+$pacsProcs = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match '^G3' -or $_.Path -match '\\INFINITT' })
+if (-not $pacsProcs) { Add-Line '找不到執行中的 PACS，請先開啟 PACS 再重跑' }
+$pacsProcs | ForEach-Object {
     $proc = $_
     Get-NetTCPConnection -OwningProcess $proc.Id -ErrorAction SilentlyContinue | Where-Object { $_.RemotePort -gt 0 } |
         ForEach-Object { "$($proc.ProcessName) -> $($_.RemoteAddress):$($_.RemotePort) $($_.State)" } | Sort-Object -Unique | ForEach-Object { Add-Line $_ }
