@@ -1371,10 +1371,11 @@ PeekNextTable2(ByRef input, ByRef row, ByRef col, ByRef val)
 
 ; 從 DICOM 資料中解析 Table2 比較資料
 ; bodyPart: "hip" 或 "spine"
-; Hip 結構: MAXCOLS2=7, col 6 = "BMD Change vs Previous"
-;   Row 0=表頭, Row 1=Total 目前, Row 2=Total 前次, Row 3=Neck 目前, Row 4=Neck 前次
-; Spine 結構: MAXCOLS2=6, col 5 = "BMD Change vs Previous"
-;   Row 0=表頭, Row 1=目前, Row 2=前次
+; 欄位依表頭（row 0）名稱尋找，區域依 "Region" 欄名稱尋找，不寫死列號：
+; 每個區域的列數 = 本次 + 所有舊片，舊片越多，Neck 的起始列越後面
+;   Hip 例（兩次舊片）: Row 1-3 = Total（本次、前次、更早）, Row 4-6 = Neck
+;   Spine 沒有 Region 欄，整張表視為同一區域
+; 每個區域第 1 列 = 本次（取 vs Previous），第 2 列 = 前次（取日期）
 ParseTable2Data(data, bodyPart)
 {
 	global CompHip_Total_Change, CompHip_Neck_Change, CompHip_PrevDate
@@ -1385,62 +1386,70 @@ ParseTable2Data(data, bodyPart)
 	if(!InStr(data, "IncludeTable2 = true"))
 		return
 
-	; 先從表頭（row 0）找出 "BMD Change vs Previous" 的欄位
+	cells := {}
+	maxRow := 0
+	regionCol := -1
+	dateCol := -1
 	changePrevCol := -1
 	t2data := data
 	while(PeekNextTable2(t2data, row, col, val) > 0)
 	{
-		if(row = 0 and InStr(val, "vs Previous"))
+		row += 0
+		col += 0
+		cells[row, col] := Trim(val)
+		if(row > maxRow)
+			maxRow := row
+		if(row = 0)
 		{
-			changePrevCol := col
-			break
+			if(Trim(val) = "Region")
+				regionCol := col
+			else if(InStr(val, "Scan Date"))
+				dateCol := col
+			else if(InStr(val, "vs Previous"))
+				changePrevCol := col
 		}
 	}
-	if(changePrevCol < 0)
+	if(changePrevCol < 0 or dateCol < 0)
 		return
 
-	; 重新掃描所有資料
-	t2data := data
-	prevDate := ""
+	; 依區域收集：本次變化與前次日期
+	change := {}
+	prevDate := {}
+	region := "all"
+	n := 0
+	Loop, %maxRow%
+	{
+		if(regionCol >= 0 and cells[A_Index, regionCol] != "")
+		{
+			region := cells[A_Index, regionCol]
+			n := 0
+		}
+		n += 1
+		if(n = 1)
+			change[region] := cells[A_Index, changePrevCol]
+		else if(n = 2)
+			prevDate[region] := cells[A_Index, dateCol]
+	}
 
 	if(bodyPart = "hip")
 	{
-		; Hip: Total=rows 1-2, Neck=rows 3-4
-		totalChange := ""
-		neckChange := ""
-		while(PeekNextTable2(t2data, row, col, val) > 0)
-		{
-			if(row = 1 and col = changePrevCol)
-				totalChange := val
-			else if(row = 2 and col = 1)  ; Total 前次日期
-				prevDate := val
-			else if(row = 3 and col = changePrevCol)
-				neckChange := val
-		}
-		if(Trim(prevDate) != "" and (Trim(totalChange) != "" or Trim(neckChange) != ""))
+		hipDate := prevDate["Total"] != "" ? prevDate["Total"] : prevDate["Neck"]
+		if(hipDate != "" and (change["Total"] != "" or change["Neck"] != ""))
 		{
 			HasComparison := 1
-			CompHip_Total_Change := totalChange
-			CompHip_Neck_Change := neckChange
-			CompHip_PrevDate := prevDate
+			CompHip_Total_Change := change["Total"]
+			CompHip_Neck_Change := change["Neck"]
+			CompHip_PrevDate := hipDate
 		}
 	}
 	else if(bodyPart = "spine")
 	{
-		; Spine: row 1=目前, row 2=前次
-		changePrevious := ""
-		while(PeekNextTable2(t2data, row, col, val) > 0)
-		{
-			if(row = 1 and col = changePrevCol)
-				changePrevious := val
-			else if(row = 2 and col = 0)  ; 前次日期（col 1 = Scan Date）
-				prevDate := val
-		}
-		if(Trim(changePrevious) != "" and Trim(prevDate) != "")
+		key := regionCol >= 0 ? "Total" : "all"
+		if(change[key] != "" and prevDate[key] != "")
 		{
 			HasComparison := 1
-			CompSpine_Change := changePrevious
-			CompSpine_PrevDate := prevDate
+			CompSpine_Change := change[key]
+			CompSpine_PrevDate := prevDate[key]
 		}
 	}
 }
@@ -1551,6 +1560,15 @@ GenerateComparisonText()
 	return text
 }
 
+; 比較舊片的三列手動編輯文字
+GetCompareTemplateLines()
+{
+	text := "The interval change of BMD is statistically stationary.`r"
+	text .= "_The interval change of BMD is statistically significantly increased at __.`r"
+	text .= "_The interval change of BMD is statistically significantly decreased at __.`r"
+	return text
+}
+
 ; 初始化比較資料全局變數
 InitComparisonData()
 {
@@ -1604,22 +1622,15 @@ BMDWin_RunBMD2:
     GetBMD()  ; 呼叫 bmd2 的主要函數
 return
 
-; 按鈕2: 輸出比較舊片文字（自動從 DICOM 擷取）
+; 按鈕2: 輸出比較舊片文字（固定三列供手動編輯，不使用自動解析結果，以便解析錯誤時改正）
 BMDWin_CompareOld:
     Gui, BMDWin:Submit, NoHide
+    compareText := GetCompareTemplateLines()
 
-    ; 檢查是否已有自動擷取的比較資料（來自 GetBMD）
-    if(HasComparison)
+    ; 尚未執行 BMD 分析時，報告還沒有標題與比較日期，一併輸出
+    if(!HasComparison)
     {
-        compareText := "Serial Densitometric assessment:`r`n" . GenerateComparisonText()
-    }
-    else
-    {
-        ; 若尚未執行 BMD 分析，使用手動模板
-        compareText := "Serial Densitometric assessment:`r"
-        compareText .= "The interval change of BMD is statistically stationary.`r"
-        compareText .= "_The interval change of BMD is statistically significantly increased at __.`r"
-        compareText .= "_The interval change of BMD is statistically significantly decreased at __.`r"
+        compareText := "Serial Densitometric assessment:`r" . compareText
         compareText .= "`r"
         compareText .= "COMPARISON:`r"
         compareText .= "Previous BMD: 20__/__/__.`r"
@@ -1631,10 +1642,7 @@ BMDWin_CompareOld:
     SendInput, %compareText%
 
     ; 提示訊息
-    if(HasComparison)
-        MsgBox, 64, 完成, 已自動輸出 DICOM 比較資料到報告中, 2
-    else
-        MsgBox, 48, 提示, 尚未執行 BMD 分析，已輸出手動模板。`n請先按「執行 BMD 分析」以自動擷取比較資料。, 3
+    MsgBox, 64, 完成, 已輸出 stationary／increased／decreased 三列文字。`n請保留正確的列並填入部位。, 3
 return
 
 ; 按鈕3: L-spine 排除原因
