@@ -12,12 +12,13 @@
 
 ::usbatch::
 ShowUSBatch:
-    if (USB_Hwnd && WinExist("ahk_id " . USB_Hwnd)) {
+    Gui, USB:+LastFoundExist        ; also finds the window while it is hidden after an insert
+    if (WinExist()) {
         Gui, USB:Show
         return
     }
     USB_NewState()
-    Gui, USB:New, +HwndUSB_Hwnd, 整批影像分析 (usbatch)
+    Gui, USB:New,, 整批影像分析 (usbatch)
     Gui, USB:Font, s10
 
     Gui, USB:Add, GroupBox, x10 y5 w500 h120, 1. 裁切病人資訊
@@ -63,12 +64,11 @@ USBGuiEscape:
     USB_StopRequest()
     USB_NewState()
     Gui, USB:Destroy
-    USB_Hwnd := ""
 return
 
 ; ---- 1. 裁切 ---------------------------------------------------------------
 USB_PickFolder:
-    if (USB_State.busy)
+    if (USB_IsActive())
         return
     Gui, USB:+OwnDialogs
     FileSelectFolder, USB_Picked, , 2, 選擇 PACS 匯出的影像資料夾（請確認只有同一位病人的影像）
@@ -85,26 +85,7 @@ USB_PickFolder:
 return
 
 USB_Crop:
-    if (USB_State.busy)
-        return
-    Gui, USB:Submit, NoHide
-    USB_State.busy := true
-    GuiControl, USB:Disable, USB_BtnCrop
-    USB_Err := USB_CropFolder(USB_State.folder, USB_TopPct)
-    USB_State.busy := false
-    GuiControl, USB:Enable, USB_BtnCrop
-    if (USB_Err != "") {
-        USB_SetStatus("錯誤：" . USB_Err)
-        return
-    }
-    GuiControl, USB:Enable, USB_BtnOpen
-    GuiControl, USB:Enable, USB_BtnPrev
-    GuiControl, USB:Enable, USB_BtnNext
-    GuiControl, USB:Enable, USB_Confirmed
-    GuiControl, USB:, USB_CropInfo, % "已裁切 " . USB_State.files.Length() . " 張 → " . USB_State.outName
-    GuiControl, USB:, USB_SendInfo, % USB_SizeText()
-    USB_SetStatus("裁切完成，請逐張確認後勾選，再送出")
-    USB_ShowImage(1)
+    USB_DoCrop()
 return
 
 USB_OpenOut:
@@ -139,35 +120,11 @@ USB_OpenPromptDir:
 return
 
 USB_Send:
-    if (USB_State.busy || IsObject(USB_State.whr))
-        return
-    Gui, USB:Submit, NoHide
-    if (!USB_Confirmed || !USB_State.files.Length())
-        return
-    if (Trim(USB_PromptText, " `t`r`n") = "") {
-        USB_SetStatus("錯誤：prompt 是空白的")
-        return
-    }
-    USB_Key := USB_IsClaude(USB_Model) ? API_KEY3 : API_KEY
-    if (USB_Key = "") {
-        USB_SetStatus("錯誤：尚未設定 " . (USB_IsClaude(USB_Model) ? "Claude" : "GPT") . " Key，請按 Win+\ 開啟設定管理器")
-        return
-    }
-    USB_State.busy := true
-    GuiControl, USB:, USB_Result,
-    USB_SetStatus("正在準備 " . USB_State.files.Length() . " 張影像...")
-    USB_Err := USB_StartRequest(USB_Model, USB_PromptText, USB_State.files, USB_Key)
-    USB_State.busy := false
-    if (USB_Err != "") {
-        USB_StopRequest()
-        USB_SetStatus("錯誤：" . USB_Err)
-        return
-    }
-    USB_UpdateSendButton()
-    SetTimer, USB_Poll, 500
+    USB_DoSend()
 return
 
 USB_Poll:
+    Critical        ; closing or cancelling must not slip in while the reply is being handled
     if (!IsObject(USB_State.whr)) {
         SetTimer, USB_Poll, Off
         return
@@ -192,6 +149,9 @@ USB_Poll:
         USB_Text := USB_ReadResponse(USB_State.whr, USB_State.model, USB_Err)
     USB_Used := USB_State.model
     USB_StopRequest()
+    USB_State.partial := USB_Err != ""
+    if (USB_State.partial && USB_Text != "")
+        USB_Text := "【不完整，請勿直接使用】" . USB_Err . "`n`n" . USB_Text
     GuiControl, USB:, USB_Result, %USB_Text%
     if (USB_Err != "")
         USB_SetStatus("錯誤：" . USB_Err)
@@ -200,6 +160,7 @@ USB_Poll:
 return
 
 USB_Cancel:
+    USB_State.cancelled := true
     USB_StopRequest()
     USB_SetStatus("已取消")
 return
@@ -217,12 +178,22 @@ USB_Insert:
     USB_Text := USB_ReportPart(USB_Result)
     if (USB_Text = "")
         return
+    if (USB_State.partial) {
+        USB_SetStatus("錯誤：結果不完整，不能插入報告，請重新分析")
+        return
+    }
     if (!WinExist("ahk_exe chk060.exe")) {
         USB_SetStatus("錯誤：找不到 chk060 報告視窗，可改按「複製結果」")
         return
     }
     Gui, USB:Hide
     ActivateHIS()
+    WinWaitActive, ahk_exe chk060.exe,, 2
+    if (ErrorLevel) {
+        Gui, USB:Show
+        USB_SetStatus("錯誤：chk060 沒有切到前景，尚未插入，請再試一次或改按「複製結果」")
+        return
+    }
     Sleep, 100
     ; {Raw}: model output may contain # ! + ^ { } which are modifier keys otherwise.
     SendInput, {Raw}%USB_Text%
@@ -233,7 +204,77 @@ return
 ; ============================================================================
 USB_NewState() {
     global USB_State
-    USB_State := {folder: "", outDir: "", outName: "", files: [], index: 0, busy: false, whr: "", start: 0, model: ""}
+    USB_State := {folder: "", outDir: "", outName: "", files: [], index: 0, busy: false, cancelled: false, partial: false, whr: "", start: 0, model: ""}
+}
+
+; Cropping, building the request, or waiting for the reply.
+USB_IsActive() {
+    global USB_State
+    return USB_State.busy || IsObject(USB_State.whr)
+}
+
+; A click can interrupt a running crop or send. Each run keeps the state object it started
+; with; once the window was closed (new object) or cancelled, that run must stop.
+USB_Stopped(job) {
+    global USB_State
+    return job != USB_State || job.cancelled
+}
+
+USB_DoCrop() {
+    global USB_State, USB_TopPct
+    if (USB_IsActive())
+        return
+    job := USB_State
+    Gui, USB:Submit, NoHide
+    job.busy := true, job.cancelled := false
+    error := USB_CropFolder(job, USB_TopPct)
+    job.busy := false
+    if (job != USB_State)
+        return
+    USB_UpdateSendButton()
+    if (error != "") {
+        USB_SetStatus(job.cancelled ? "已取消" : "錯誤：" . error)
+        return
+    }
+    GuiControl, USB:Enable, USB_BtnOpen
+    GuiControl, USB:Enable, USB_BtnPrev
+    GuiControl, USB:Enable, USB_BtnNext
+    GuiControl, USB:, USB_CropInfo, % "已裁切 " . job.files.Length() . " 張 → " . job.outName
+    GuiControl, USB:, USB_SendInfo, % USB_SizeText()
+    USB_SetStatus("裁切完成，請逐張確認後勾選，再送出")
+    USB_ShowImage(1)
+}
+
+USB_DoSend() {
+    global USB_State, USB_Confirmed, USB_PromptText, USB_Model, API_KEY, API_KEY3
+    if (USB_IsActive())
+        return
+    job := USB_State
+    Gui, USB:Submit, NoHide
+    if (!USB_Confirmed || !job.files.Length())
+        return
+    if (Trim(USB_PromptText, " `t`r`n") = "") {
+        USB_SetStatus("錯誤：prompt 是空白的")
+        return
+    }
+    key := USB_IsClaude(USB_Model) ? API_KEY3 : API_KEY
+    if (key = "") {
+        USB_SetStatus("錯誤：尚未設定 " . (USB_IsClaude(USB_Model) ? "Claude" : "GPT") . " Key，請按 Win+\ 開啟設定管理器")
+        return
+    }
+    job.busy := true, job.cancelled := false, job.partial := false
+    USB_UpdateSendButton()
+    GuiControl, USB:, USB_Result,
+    USB_SetStatus("正在準備 " . job.files.Length() . " 張影像...")
+    error := USB_StartRequest(job, USB_Model, USB_PromptText, key)
+    job.busy := false
+    if (job != USB_State)
+        return
+    USB_UpdateSendButton()
+    if (error != "")
+        USB_SetStatus(job.cancelled ? "已取消" : "錯誤：" . error)
+    else if (IsObject(job.whr))
+        SetTimer, USB_Poll, 500
 }
 
 ; 12% of the 960x720 INFINITT export (87 px) removes name, chart number, date and the
@@ -257,28 +298,31 @@ USB_IsClaude(model) {
 
 USB_UpdateSendButton() {
     global USB_State, USB_Confirmed
-    active := IsObject(USB_State.whr)
+    active := USB_IsActive()
     ready := USB_Confirmed && USB_State.files.Length() && !active
     GuiControl, % "USB:" . (ready ? "Enable" : "Disable"), USB_BtnSend
     GuiControl, % "USB:" . (active ? "Enable" : "Disable"), USB_BtnCancel
     ; Re-cropping during an upload would change what the reader is checking.
     GuiControl, % "USB:" . (active ? "Disable" : "Enable"), USB_BtnCrop
     GuiControl, % "USB:" . (active ? "Disable" : "Enable"), USB_BtnPick
+    GuiControl, % "USB:" . (USB_State.files.Length() && !active ? "Enable" : "Disable"), USB_Confirmed
 }
 
-; Forget the current crop: nothing can be sent until a new crop is made and confirmed.
+; Forget the current crop and its result (it may be another patient's): nothing can be sent until a new crop is made and confirmed.
 USB_ClearCropped() {
     global USB_State, USB_Confirmed
     USB_State.files := []
     USB_State.outDir := ""
     USB_State.outName := ""
     USB_State.index := 0
+    USB_State.partial := false
     USB_Confirmed := 0
+    GuiControl, USB:, USB_Result,
     GuiControl, USB:, USB_Confirmed, 0
     GuiControl, USB:, USB_Pic,
     GuiControl, USB:, USB_PicInfo,
     GuiControl, USB:, USB_SendInfo,
-    for _, ctrl in ["USB_Confirmed", "USB_BtnOpen", "USB_BtnPrev", "USB_BtnNext"]
+    for _, ctrl in ["USB_BtnOpen", "USB_BtnPrev", "USB_BtnNext"]
         GuiControl, USB:Disable, %ctrl%
     USB_UpdateSendButton()
 }
@@ -303,9 +347,9 @@ USB_ListImages(folder) {
 }
 
 ; Crops every image; returns "" or an error. Any failure discards the whole run.
-USB_CropFolder(folder, topPct) {
-    global USB_State
+USB_CropFolder(job, topPct) {
     USB_ClearCropped()
+    folder := job.folder
     if (folder = "" || !InStr(FileExist(folder), "D"))
         return "請先選擇資料夾"
     if topPct is not integer
@@ -329,10 +373,18 @@ USB_CropFolder(folder, topPct) {
     files := []
     error := ""
     for i, name in names {
+        if (USB_Stopped(job)) {
+            error := "已取消"
+            break
+        }
         USB_SetStatus("裁切中 " . i . " / " . imgCount)
         outPath := outDir . "\" . Format("{:03}", i) . ".jpg"
         if (!USB_CropTop(folder . "\" . name, outPath, topPct, w, h)) {
             error := "第 " . i . " 張裁切失敗（" . name . "），已停止，沒有任何影像可送出"
+            break
+        }
+        if (USB_Stopped(job)) {
+            error := "已取消"
             break
         }
         FileGetSize, bytes, %outPath%
@@ -341,9 +393,9 @@ USB_CropFolder(folder, topPct) {
     DllCall("gdiplus\GdiplusShutdown", "Ptr", token)
     if (error != "")
         return error
-    USB_State.files := files
-    USB_State.outDir := outDir
-    USB_State.outName := outName
+    job.files := files
+    job.outDir := outDir
+    job.outName := outName
     return ""
 }
 
@@ -545,12 +597,11 @@ USB_Endpoint(model) {
     return USB_IsClaude(model) ? "https://api.anthropic.com/v1/messages" : "https://api.openai.com/v1/responses"
 }
 
-USB_StartRequest(model, prompt, files, apiKey) {
-    global USB_State
-    if (USB_TotalBytes(files) * 4 / 3 > 100 * 1048576)
+USB_StartRequest(job, model, prompt, apiKey) {
+    if (USB_TotalBytes(job.files) * 4 / 3 > 100 * 1048576)
         return "影像總量超過 100 MB，請分批"
     try {
-        body := USB_BuildBody(model, prompt, files)
+        body := USB_BuildBody(model, prompt, job.files)
         if (!IsObject(body))
             return "無法讀取裁切圖"
         whr := ComObjCreate("WinHttp.WinHttpRequest.5.1")
@@ -563,13 +614,20 @@ USB_StartRequest(model, prompt, files, apiKey) {
         } else {
             whr.SetRequestHeader("Authorization", "Bearer " . apiKey)
         }
+        Critical        ; no click may come between this check and the job owning the request
+        if (USB_Stopped(job)) {
+            Critical, Off
+            return "已取消"
+        }
         whr.Send(body)
+        job.whr := whr
+        job.model := model
+        job.start := A_TickCount
+        Critical, Off
     } catch e {
+        Critical, Off
         return "無法送出：" . SubStr(e.Message, 1, 160)
     }
-    USB_State.whr := whr
-    USB_State.model := model
-    USB_State.start := A_TickCount
     return ""
 }
 
@@ -614,7 +672,16 @@ USB_ReadResponse(whr, model, ByRef error) {
         error := "回答被截斷，內容不完整，請勿直接使用"
     else if (text = "")
         error := "模型沒有回傳文字"
+    else if (!USB_IsComplete(resp, model))
+        error := "回答沒有正常結束，內容可能不完整，請勿直接使用"
     return text
+}
+
+; Only a normal end counts as complete, so stop reasons added later are not taken for success.
+USB_IsComplete(resp, model) {
+    if (USB_IsClaude(model))
+        return RegExMatch(resp, """stop_reason""\s*:\s*""end_turn""") > 0
+    return RegExMatch(resp, """status""\s*:\s*""completed""") && !RegExMatch(resp, """status""\s*:\s*""(?!completed"")")
 }
 
 ; Joins every "key":"string" value. Possessive groups keep PCRE from overflowing on long text.
@@ -628,8 +695,9 @@ USB_JsonValues(json, key) {
 }
 
 ; The part above the =====CHECK===== line; the checklist below it is never put in a report.
+; Tabs become spaces because a typed Tab would move the focus to another field.
 USB_ReportPart(text) {
-    return Trim(RegExReplace(text, "s)\R?=+[ \t]*CHECK[ \t]*=+.*$"), " `t`r`n")
+    return Trim(RegExReplace(StrReplace(text, "`t", " "), "s)\R?=+[ \t]*CHECK[ \t]*=+.*$"), " `t`r`n")
 }
 
 USB_JsonDecode(s) {

@@ -69,6 +69,10 @@ def run_ahk(tmp, driver, url='http://127.0.0.1:9', shot=False):
         assert source.count(real) == 1
         source = source.replace(real, url + path)
     source = source.replace('Gui, USB:Show, w1000 h665', 'Gui, USB:Show, Hide w1000 h665')
+    source = source.replace('Gui, USB:Show\n', 'Gui, USB:Show, Hide\n')
+    loop = '    for i, name in names {\n'
+    assert source.count(loop) == 1
+    source = source.replace(loop, loop + '        Hook("crop")\n')
     (tmp / 'USBatch.ahk').write_text(source, encoding='utf-8-sig')
     shutil.copytree(SCRIPTS / 'usai-prompts' / 'batch', tmp / 'usai-prompts' / 'batch', dirs_exist_ok=True)
     us = (SCRIPTS / 'US.ahk').read_text(encoding='utf-8-sig')
@@ -78,7 +82,8 @@ def run_ahk(tmp, driver, url='http://127.0.0.1:9', shot=False):
         'global TEST_OUT := A_ScriptDir . "\\out.txt"', 'Gosub, ShowUSBatch', driver, 'ExitApp',
         'Put(name, value) {\n FileAppend, % name . "=" . StrReplace(StrReplace(value, "`r"), "`n", "|") . "`n", %TEST_OUT%, UTF-8-RAW\n}',
         'Ctl(name, sub := "") {\n GuiControlGet, v, USB:%sub%, %name%\n return v\n}',
-        'ActivateHIS() {\n}', slice_function(us, 'B64EncodeFile'),
+        'ActivateHIS() {\n}', HOOK,
+        slice_function(us, 'B64EncodeFile').replace('{', '{\n Hook("encode")', 1),
         '#include %A_ScriptDir%\\USBatch.ahk'])
     script = tmp / 'test.ahk'
     script.write_text(code, encoding='utf-8-sig')
@@ -89,6 +94,20 @@ def run_ahk(tmp, driver, url='http://127.0.0.1:9', shot=False):
     return dict(line.split('=', 1) for line in (tmp / 'out.txt').read_text(encoding='utf-8').splitlines())
 
 
+# Lets a test run a label in the middle of cropping or of building the request, as a real click would.
+HOOK = '''Hook(point) {
+    global HOOK_AT, HOOK_LABEL
+    if (HOOK_AT != point)
+        return
+    HOOK_AT := ""
+    SetTimer, %HOOK_LABEL%, -1
+    Sleep, 100
+}
+CloseReopen:
+    Gosub, USBGuiClose
+    Gosub, ShowUSBatch
+return
+'''
 CROP = 'USB_State.folder := "%s"\nGuiControl, USB:, USB_TopPct, %s\nGosub, USB_Crop\n'
 SEND = '''GuiControl, USB:ChooseString, USB_Model, %s
 GuiControl, USB:, USB_Confirmed, 1
@@ -163,8 +182,8 @@ Put("send", Ctl("USB_BtnSend", "Enabled"))
         self.assertGreater(out.getpixel((850, 10))[1], 150, 'Srs/Img must stay')
 
     def test_only_the_report_part_is_inserted(self):
-        got = run_ahk(self.tmp, 'Put("a", USB_ReportPart("Rt 1/2 x`n`n=====CHECK=====`nNeeds review:`n- y"))\nPut("b", USB_ReportPart("plain`n"))\n')
-        self.assertEqual(got, {'a': 'Rt 1/2 x', 'b': 'plain'})
+        got = run_ahk(self.tmp, 'Put("a", USB_ReportPart("Rt 1/2 x`n`n=====CHECK=====`nNeeds review:`n- y"))\nPut("b", USB_ReportPart("pl`tain`n"))\n')
+        self.assertEqual(got, {'a': 'Rt 1/2 x', 'b': 'pl ain'})
 
     def test_bad_image_stops_everything(self):
         make_image(self.folder / '1.png')
@@ -255,6 +274,68 @@ Put("send3", Ctl("USB_BtnSend", "Enabled"))
                 self.assertIn('錯誤', got['status'])
                 self.assertIn(expected, got['status'])
 
+    def test_unknown_stop_reason_is_not_reported_as_complete(self):
+        reply = {'content': [{'type': 'text', 'text': 'partial'}], 'stop_reason': 'model_context_window_exceeded'}
+        self.assertIn('錯誤', self.send('claude-opus-5-6', reply, count=1)[0]['status'])
+        self.setUp()
+        reply = {'status': 'incomplete', 'output': [{'status': 'completed', 'content': [{'type': 'output_text', 'text': 'partial'}]}]}
+        self.assertIn('錯誤', self.send('gpt-6-astra', reply, count=1)[0]['status'])
+
+    def test_partial_result_is_marked_and_cannot_be_inserted(self):
+        make_image(self.folder / '1.png')
+        stub = Stub({'content': [{'type': 'text', 'text': 'partial'}], 'stop_reason': 'max_tokens'})
+        self.addCleanup(stub.close)
+        got = run_ahk(self.tmp, CROP % (self.folder, 10) + SEND % 'claude-opus-5-6'
+                      + 'Gosub, USB_Insert\nPut("insert", Ctl("USB_Status"))\n', stub.url)
+        self.assertTrue(got['result'].startswith('【不完整'), got['result'])
+        self.assertIn('不能插入', got['insert'])
+
+    def test_new_crop_clears_the_previous_result(self):
+        make_image(self.folder / '1.png')
+        got = run_ahk(self.tmp, 'GuiControl, USB:, USB_Result, previous patient\n' + CROP % (self.folder, 10)
+                      + 'Put("result", Ctl("USB_Result"))\n')
+        self.assertEqual(got['result'], '')
+
+    def interrupt_send(self, label):
+        make_image(self.folder / '1.png')
+        stub = Stub({'content': [{'type': 'text', 'text': 'late'}], 'stop_reason': 'end_turn'})
+        self.addCleanup(stub.close)
+        got = run_ahk(self.tmp, CROP % (self.folder, 10) + 'HOOK_AT := "encode", HOOK_LABEL := "%s"\n' % label
+                      + SEND % 'claude-opus-5-6' + 'Sleep, 700\nPut("late", Ctl("USB_Result"))\n', stub.url)
+        self.assertEqual(got['enabled'], '1')
+        self.assertEqual(stub.requests, [], 'nothing may be sent after cancel or close')
+        self.assertEqual(got['late'], '')
+        return got
+
+    def test_cancel_while_preparing_sends_nothing(self):
+        self.assertIn('取消', self.interrupt_send('USB_Cancel')['status'])
+
+    def test_close_while_preparing_sends_nothing(self):
+        self.assertIn('請先選擇', self.interrupt_send('CloseReopen')['status'])
+
+    def test_reopened_window_is_not_filled_by_the_old_crop(self):
+        for i in range(2):
+            make_image(self.folder / ('%d.png' % i))
+        got = run_ahk(self.tmp, 'HOOK_AT := "crop", HOOK_LABEL := "CloseReopen"\n' + CROP % (self.folder, 10) + '''
+Put("files", USB_State.files.Length())
+Put("confirm", Ctl("USB_Confirmed", "Enabled"))
+Put("crop", Ctl("USB_BtnCrop", "Enabled"))
+Put("status", Ctl("USB_Status"))
+''')
+        self.assertEqual((got['files'], got['confirm'], got['crop']), ('0', '0', '1'))
+        self.assertIn('請先選擇', got['status'])
+
+    def test_reopening_a_hidden_window_keeps_its_work(self):
+        make_image(self.folder / '1.png')
+        got = run_ahk(self.tmp, CROP % (self.folder, 10) + '''
+GuiControl, USB:, USB_Result, draft
+Gui, USB:Hide
+Gosub, ShowUSBatch
+Put("files", USB_State.files.Length())
+Put("result", Ctl("USB_Result"))
+''')
+        self.assertEqual(got, {'files': '1', 'result': 'draft'})
+
     def test_long_reply_and_many_images(self):
         long = '- 肝臟 finding line\n' * 3000
         got = self.send('claude-opus-5-6', {'content': [{'type': 'text', 'text': long}], 'stop_reason': 'end_turn'}, count=60)
@@ -272,7 +353,7 @@ Put("send3", Ctl("USB_BtnSend", "Enabled"))
         source = (SCRIPTS / 'USBatch.ahk').read_text(encoding='utf-8-sig')
         body = re.sub(r'"[^"\n]*"', '', source[source.index('USB_NewState() {'):])
         used = {w.lower() for w in re.findall(r'[A-Za-z_]\w*', body)}
-        self.assertEqual(used & names, set())
+        self.assertEqual(used & names, {'api_key', 'api_key3'}, 'only the two keys are shared on purpose')
 
     def test_every_prompt_is_listed_and_loads(self):
         names = sorted(p.stem for p in (SCRIPTS / 'usai-prompts' / 'batch').glob('*.md') if not p.name.startswith('_'))
