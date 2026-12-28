@@ -706,6 +706,7 @@ GetBMD()
 	Radius_Z:=100
 	Radius_T:=100
 	Radius_BMD:=99999
+	ScannerModel:=""
 
 	; Click the DICOM button in G3
 	ActivatePACS()
@@ -723,6 +724,9 @@ GetBMD()
 		Send {Down}
 		sleep 1000
 		
+		if(ScannerModel = "")
+			ScannerModel := GetScannerModel(data)
+
 		GetResultsTable(data, "Neck", z, t, bmd)
 		GetResultsTable(data, "L1-L4", z2, t2, bmd2)
 		GetResultsTable(data, "1/3", z5, t5, bmd5)
@@ -796,7 +800,7 @@ GetBMD()
 	; Title + classification first, then the comparison result (if a previous scan exists)
 	SendBMDJudge2(Gender, useT, Lspine_Z, Lspine_T, Neck_Z, Neck_T, Hip_Z, Hip_T, Radius_Z, Radius_T)
 	StoredTextAdd(GenerateComparisonText())
-	SendBMDFormHead2(useT, PtAge, PtGender, MP, haslspine, hasfneck, hasthip, hasrad)
+	SendBMDFormHead2(useT, PtAge, PtGender, MP, haslspine, hasfneck, hasthip, hasrad, ScannerModel)
 	SendBMDResult2(PtGender, useT, LspineStr, Lspine_Z, Lspine_T, Lspine_BMD, Neck_Z, Neck_T, Neck_BMD, Hip_Z, Hip_T, Hip_BMD, Radius_Z, Radius_T, Radius_BMD, haslspine, hasfneck, hasthip, hasrad)  ; 傳入 has 變數
 
 	; Send output
@@ -1131,7 +1135,7 @@ SendBMDJudge2(Gender, useT, Lspine_Z, Lspine_T, Neck_Z, Neck_T, Hip_Z, Hip_T, Ra
 }
 
 
-SendBMDFormHead2(useT, PtAge, gender, MP, haslspine, hasfneck, hasthip, hasrad)
+SendBMDFormHead2(useT, PtAge, gender, MP, haslspine, hasfneck, hasthip, hasrad, model)
 {
 	StoredTextNewLine()
 	StoredTextAdd("# According to 2019 ISCD Official Position")
@@ -1192,7 +1196,7 @@ SendBMDFormHead2(useT, PtAge, gender, MP, haslspine, hasfneck, hasthip, hasrad)
 	techniqueStr := techniqueStr . parts
     StoredTextAdd(techniqueStr)
 	StoredTextNewLine()
-	StoredTextAdd("using the dual x-ray technique (Hologic, Discovery Wi).")
+	StoredTextAdd("using the dual x-ray technique (Hologic" (model != "" ? ", " model : "") ").")
 	StoredTextNewLine()
 	StoredTextNewLine()
 	
@@ -1323,6 +1327,14 @@ PeekNext(ByRef input, ByRef row, ByRef col, ByRef val)
 		
 		return FoundPos
 	}
+}
+
+; 從 DICOM 取得機型，如 Model = "Horizon C (S/N000000X)" → Horizon C（去掉序號）；找不到則回傳空字串
+GetScannerModel(data)
+{
+	if(!RegExMatch(data, "Model = ""([^""]*)""", m))
+		return ""
+	return Trim(RegExReplace(m1, "\s*\(S/N.*$"))
 }
 
 GetBetweenQuote(str, pos)

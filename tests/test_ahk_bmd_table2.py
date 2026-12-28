@@ -132,6 +132,29 @@ class BmdTable2Test(unittest.TestCase):
                 self.assertEqual(lines, ['Serial Densitometric assessment:'] + three
                                  + ['', 'COMPARISON:', 'Previous BMD: 20__/__/__.'])
 
+    def test_technique_line_uses_scanner_model_from_dicom(self):
+        mammo = (ROOT / 'ahk-scripts' / 'Mammo.ahk').read_text(encoding='utf-8-sig')
+        basic = (ROOT / 'ahk-scripts' / 'd8888basic.ahk').read_text(encoding='utf-8-sig')
+        cases = [(r'\x0D\x0AModel = "Horizon C (S/N000000X)";\x0D\x0A', '(Hologic, Horizon C).'),
+                 (r'\x0D\x0AModel = "Discovery Wi (S/N 00000)";\x0D\x0A', '(Hologic, Discovery Wi).'),
+                 (r'\x0D\x0AModel = " ";\x0D\x0A', '(Hologic).'),
+                 ('no model here', '(Hologic).')]
+        for data, expected in cases:
+            parts = ['#NoTrayIcon', '#NoEnv', 'FileEncoding, UTF-8', 'StoredText := ""', 'HasComparison := 0',
+                     'FileRead, data, %A_ScriptDir%\\data.txt',
+                     'SendBMDFormHead2(1, 60, "Female", 1, 1, 1, 1, 0, GetScannerModel(data))',
+                     'FileAppend, %StoredText%, *', 'ExitApp']
+            parts += [slice_function(mammo, n) for n in ('SendBMDFormHead2', 'GetScannerModel', 'FormatDICOMDate')]
+            parts += [slice_function(basic, n) for n in ('StoredTextAdd', 'StoredTextNewLine')
+                      if re.search('^' + n + r'\(', basic, re.M)]
+            with tempfile.TemporaryDirectory() as tmp:
+                (Path(tmp) / 'data.txt').write_text(data, encoding='utf-8')
+                path = Path(tmp) / 'model.ahk'
+                path.write_text('\n'.join(parts) + '\n', encoding='utf-8-sig')
+                proc = subprocess.run([AHK, '/ErrorStdout', str(path)], capture_output=True, timeout=30)
+            out = proc.stdout.decode('utf-8', 'replace')
+            self.assertIn('using the dual x-ray technique ' + expected, out)
+
 
 if __name__ == '__main__':
     unittest.main()
