@@ -2277,6 +2277,24 @@ StartOpenAIBackgroundJob(apiKey, modelID, prompt, images) {
     #SingleInstance Off
     FileRead, jsonBody, *P65001 %requestFile%
     
+    ; ResponseText decodes as Latin-1 when the server names no charset, so decode the bytes as UTF-8.
+    ReadUtf8(whr) {
+        try {
+            s := ComObjCreate("ADODB.Stream")
+            s.Type := 1
+            s.Open()
+            s.Write(whr.ResponseBody)
+            s.Position := 0
+            s.Type := 2
+            s.Charset := "utf-8"
+            text := s.ReadText()
+            s.Close()
+            return text
+        } catch e {
+            return whr.ResponseText   ; empty body
+        }
+    }
+
     url := "%endpoint%"
     
     whr := ComObjCreate("WinHttp.WinHttpRequest.5.1")
@@ -2288,9 +2306,9 @@ StartOpenAIBackgroundJob(apiKey, modelID, prompt, images) {
     try {
         whr.Send(jsonBody)
         if (whr.Status = 200) {
-            FileAppend, `% whr.ResponseText, %resultFile%.part, UTF-8
+            FileAppend, `% ReadUtf8(whr), %resultFile%.part, UTF-8
         } else {
-            err := "HTTP_ERROR " . whr.Status . Chr(10) . whr.ResponseText
+            err := "HTTP_ERROR " . whr.Status . Chr(10) . ReadUtf8(whr)
             FileAppend, `% err, %resultFile%.part, UTF-8
         }
     } catch e {
