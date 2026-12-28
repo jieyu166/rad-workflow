@@ -148,6 +148,24 @@ Put("send", Ctl("USB_BtnSend", "Enabled"))
         for p, data in before.items():
             self.assertEqual(p.read_bytes(), data)
 
+    def test_default_cut_on_the_pacs_export_layout(self):
+        """Overlay rows measured on real 960x720 exports: accession ends at 79, Srs/Img 91-137, scan starts at 86."""
+        im = Image.new('RGB', (960, 720))
+        for y0, y1 in ((9, 82), (64, 79)):
+            im.paste((255, 0, 0), (0, y0, 960, y1 + 1))
+        im.paste((0, 200, 0), (750, 91, 960, 138))
+        im.save(self.folder / 'a.png')
+        got = run_ahk(self.tmp, 'Put("pct", Ctl("USB_TopPct"))\n' + CROP.replace('GuiControl, USB:, USB_TopPct, %s\n', '') % self.folder)
+        self.assertEqual(got['pct'], '12')
+        out = Image.open(self.cropped()[0]).convert('RGB')
+        self.assertEqual(out.size, (960, 633))
+        self.assertLess(max(out.getpixel((x, y))[0] for x in range(0, 960, 7) for y in range(out.height)), 60)
+        self.assertGreater(out.getpixel((850, 10))[1], 150, 'Srs/Img must stay')
+
+    def test_only_the_report_part_is_inserted(self):
+        got = run_ahk(self.tmp, 'Put("a", USB_ReportPart("Rt 1/2 x`n`n=====CHECK=====`nNeeds review:`n- y"))\nPut("b", USB_ReportPart("plain`n"))\n')
+        self.assertEqual(got, {'a': 'Rt 1/2 x', 'b': 'plain'})
+
     def test_bad_image_stops_everything(self):
         make_image(self.folder / '1.png')
         (self.folder / '2.png').write_bytes(b'not an image')

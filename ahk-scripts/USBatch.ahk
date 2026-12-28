@@ -24,7 +24,7 @@ ShowUSBatch:
     Gui, USB:Add, Edit, x20 y28 w370 h24 vUSB_Folder ReadOnly
     Gui, USB:Add, Button, x395 y27 w105 h26 gUSB_PickFolder vUSB_BtnPick, 選擇資料夾
     Gui, USB:Add, Text, x20 y65 w95 h22, 切除上方 (`%):
-    Gui, USB:Add, Edit, x115 y62 w50 h24 vUSB_TopPct Number, 10
+    Gui, USB:Add, Edit, x115 y62 w50 h24 vUSB_TopPct Number, % USB_DefaultTopPct()
     Gui, USB:Add, Button, x180 y60 w110 h28 gUSB_Crop vUSB_BtnCrop, 整批裁切
     Gui, USB:Add, Button, x300 y60 w120 h28 gUSB_OpenOut vUSB_BtnOpen Disabled, 開啟裁切資料夾
     Gui, USB:Add, Text, x20 y96 w480 h22 vUSB_CropInfo, 原圖不會更動；裁切圖存到該資料夾下的新子資料夾
@@ -214,7 +214,8 @@ return
 
 USB_Insert:
     Gui, USB:Submit, NoHide
-    if (USB_Result = "")
+    USB_Text := USB_ReportPart(USB_Result)
+    if (USB_Text = "")
         return
     if (!WinExist("ahk_exe chk060.exe")) {
         USB_SetStatus("錯誤：找不到 chk060 報告視窗，可改按「複製結果」")
@@ -224,7 +225,7 @@ USB_Insert:
     ActivateHIS()
     Sleep, 100
     ; {Raw}: model output may contain # ! + ^ { } which are modifier keys otherwise.
-    SendInput, {Raw}%USB_Result%
+    SendInput, {Raw}%USB_Text%
 return
 
 ; ============================================================================
@@ -233,6 +234,13 @@ return
 USB_NewState() {
     global USB_State
     USB_State := {folder: "", outDir: "", outName: "", files: [], index: 0, busy: false, whr: "", start: 0, model: ""}
+}
+
+; 12% of the 960x720 INFINITT export (87 px) removes name, chart number, date and the
+; accession number (its first 8 digits are the chart number) but keeps Srs/Img and the
+; whole ultrasound field, which starts at row 86. 10% leaves the accession number readable.
+USB_DefaultTopPct() {
+    return 12
 }
 
 USB_SetStatus(text) {
@@ -617,6 +625,11 @@ USB_JsonValues(json, key) {
         pos += StrLen(m)
     }
     return out
+}
+
+; The part above the =====CHECK===== line; the checklist below it is never put in a report.
+USB_ReportPart(text) {
+    return Trim(RegExReplace(text, "s)\R?=+[ \t]*CHECK[ \t]*=+.*$"), " `t`r`n")
 }
 
 USB_JsonDecode(s) {
