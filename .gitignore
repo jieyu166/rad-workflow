@@ -62,3 +62,6 @@ ahk-scripts/usai-prompts/backup-*/
 
 # Pathology logging script output (contains chart numbers)
 radtracker/_log.txt
+
+# INFINITT probe reports (internal hosts and paths)
+pacs-probe/out/
