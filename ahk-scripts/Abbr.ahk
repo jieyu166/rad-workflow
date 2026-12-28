@@ -110,6 +110,7 @@ return
 HotstringMenuV("A","MenuShortcut","Positive ulnar variance","Negative ulnar variance","Positive ulnar variance, prdisposing to ulnar impaction syndrome.")
 return
 :O:sts;::Soft tissue swelling.
+:O:stl;::Soft tissue laceration.
 
 
 
