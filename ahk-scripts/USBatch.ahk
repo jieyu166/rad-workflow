@@ -289,7 +289,7 @@ USB_SetStatus(text) {
 }
 
 USB_ModelList() {
-    return "gpt-6-astra|gpt-5.6-terra|gpt-5.6-luna|claude-opus-5-6|claude-sonnet-5-6"
+    return "claude-opus-5-6|claude-sonnet-5-6|gpt-6-astra|gpt-5.6-terra|gpt-5.6-luna"
 }
 
 USB_IsClaude(model) {
