@@ -25,6 +25,7 @@ radtracker/__pycache__/
 radtracker/output/
 # 含病歷號與病理診斷，public repo 不宜公開
 radtracker/week_input.yaml
+radtracker/week_log.yaml
 
 # 高醫腸阻塞：申請單號可連結回個資，擷取產物一律不進版控
 hgh-bowel/work/

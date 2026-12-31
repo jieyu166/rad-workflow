@@ -80,6 +80,31 @@ def fixed_shifts(date_from, date_to, duty_yk, jiali, off):
     return shifts
 
 
+def load_week_log(path, date_from, date_to):
+    """Read what the user said at planning time. Returns ((duty, jiali, off), warnings)."""
+    fields = ("duty_yk", "jiali", "off_days")  # a bare "off" key is a YAML boolean
+    got, warns = [set(), set(), set()], []
+    if not Path(path).is_file():
+        return got, [f"{path} 不存在，值班／佳里／假日未套用"]
+    import yaml
+    log = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+    covered = set()
+    for week, e in log.items():
+        for i, key in enumerate(fields):
+            got[i] |= set(e.get(key) or [])
+        if e["from"] > date_to or e["to"] < date_from:
+            continue
+        covered |= {e["from"] + timedelta(days=n) for n in range((e["to"] - e["from"]).days + 1)}
+        unknown = [k for k in fields if e.get(k) is None]
+        if unknown:
+            warns.append(f"{week} 尚未確認：{'、'.join(unknown)}，請問使用者")
+    n_days = (date_to - date_from).days + 1
+    missing = [d for d in (date_from + timedelta(days=n) for n in range(n_days)) if d not in covered]
+    if missing:
+        warns.append(f"{missing[0]} 至 {missing[-1]} 有日期沒有規劃紀錄，請問使用者並補進 {Path(path).name}")
+    return got, warns
+
+
 def merge_punches(rows):
     """Join back-to-back work days into the real clock-in/clock-out pairs."""
     fmt = "%Y-%m-%d %H:%M"
@@ -266,6 +291,8 @@ def main():
     p.add_argument("--jiali", nargs="*", default=[], metavar="YYYY-MM-DD", help="佳里上班的週六")
     p.add_argument("--off", nargs="*", default=[], metavar="YYYY-MM-DD",
                    help="國定假日或請假日（排除週二至四固定班）")
+    p.add_argument("--week-log", default=str(Path(__file__).with_name("week_log.yaml")),
+                   help="規劃時記錄的每週狀況（預設 week_log.yaml；上面三個參數會與它合併）")
     p.add_argument("--json")
     p.add_argument("--out-csv")
     a = p.parse_args()
@@ -281,6 +308,8 @@ def main():
         return 1
 
     d_from, d_to = _d(a.date_from) or min(days), _d(a.date_to) or max(days)
+    logged, warns = load_week_log(a.week_log, d_from, d_to)
+    lists = [sorted(set(x) | y) for x, y in zip(lists, logged)]
     try:
         shifts = fixed_shifts(d_from, d_to, *lists)
     except ValueError as e:
@@ -291,6 +320,8 @@ def main():
     punches = merge_punches(rows)
     print_table(rows, a.checkin_buffer, a.checkout_buffer, es, a.night_cutoff)
 
+    for x in warns:
+        print(f"[注意] {x}")
     print("實際打卡（相連的班已合併）：")
     for x in punches:
         print(f"  {x['in']} - {x['out']}  {x['hours']}hr")
@@ -307,7 +338,9 @@ def main():
             "earliest_start": a.earliest_start,
             "source_csv": list(a.csv),
             "total_report_rows": total,
-            "duty_yk": a.duty_yk, "jiali": a.jiali, "off": a.off,
+            **{k: [d.isoformat() for d in v if d_from <= d <= d_to]
+               for k, v in zip(("duty_yk", "jiali", "off"), lists)},
+            "warnings": warns,
             "total_hours": round(sum(x["hours"] for x in punches), 1),
             "punches": punches,
             "days": rows,

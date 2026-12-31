@@ -15,7 +15,10 @@ import attendance_draft as ad  # noqa: E402
 # 2026-12-21 is a Monday
 
 
-def run(tmp_path, stamps, *args, frm="2026-12-21", to="2026-12-27"):
+def run(tmp_path, stamps, *args, frm="2026-12-21", to="2026-12-27", log=None):
+    logf = tmp_path / "week_log.yaml"             # never read the real log
+    if log:
+        logf.write_text(log, encoding="utf-8")
     src, out = tmp_path / "in.csv", tmp_path / "out.json"
     with open(src, "w", newline="", encoding="cp950") as f:
         w = csv.writer(f, delimiter="\t")
@@ -26,7 +29,7 @@ def run(tmp_path, stamps, *args, frm="2026-12-21", to="2026-12-27"):
             row[0], row[13], row[14], row[17] = f"C{i}", t.strftime("%m/%d/%Y"), t.strftime("%H:%M"), "A80748"
             w.writerow(row)
     p = subprocess.run([sys.executable, str(RAD / "attendance_draft.py"), "--csv", str(src), "--from", frm,
-                        "--to", to, "--json", str(out), *args], capture_output=True)
+                        "--to", to, "--week-log", str(logf), "--json", str(out), *args], capture_output=True)
     assert p.returncode == 0, p.stderr.decode("cp950", "replace")
     data = json.loads(out.read_text(encoding="utf-8"))
     return {d["work_day"]: d for d in data["days"]}, data
@@ -97,6 +100,33 @@ def test_jiali_saturday(tmp_path):
     d = days["2026-12-26"]
     assert span(d) == ("12-26 09:00", "12-26 21:20")
     assert "空檔" in d["notes"]                       # 12:00 -> 21:00 must be confirmed by hand
+
+
+LOG = """
+2026-W52:
+  from: 2026-12-21
+  to: 2026-12-27
+  duty_yk: %s
+  jiali: []
+  off_days: [2026-12-22]
+"""
+
+
+def test_week_log_applies_without_flags(tmp_path):
+    days, data = run(tmp_path, ["2026-12-24 12:14"], log=LOG % "[2026-12-24]")
+    assert span(days["2026-12-24"]) == ("12-24 08:00", "12-25 08:00")
+    assert "2026-12-22" not in days
+    assert data["warnings"] == [] and data["duty_yk"] == ["2026-12-24"]
+
+
+def test_week_log_unknown_field_warns(tmp_path):
+    _, data = run(tmp_path, ["2026-12-24 12:14"], log=LOG % "null")
+    assert len(data["warnings"]) == 1 and "duty_yk" in data["warnings"][0]
+
+
+def test_unlogged_week_warns(tmp_path):
+    _, data = run(tmp_path, ["2026-12-30 12:14"], log=LOG % "[]", frm="2026-12-28", to="2027-01-03")
+    assert len(data["warnings"]) == 1 and "2026-12-28" in data["warnings"][0]
 
 
 def test_jiali_must_be_saturday():

@@ -247,6 +247,12 @@ python priority_breakdown.py --csv csv_input/1150515_CL.csv
 
 ## 規劃步驟（原 schedule_prompt.md）
 
+### Step 0: 先記錄本週狀況（2026-12-31 起必做）
+使用者規劃時一說到值班、佳里週六、國定假日、請假、每日時數、週日在哪，**當下就寫進 `week_log.yaml`**，不要等排程做完或週報時再問。
+- `duty_yk`／`jiali`／`off_days`（不可寫 `off`，YAML 會當成布林值）：`[]`＝使用者說沒有；`null`＝還沒說（要問）。之後有變動就直接改同一筆
+- 出勤草稿 `attendance_draft.py` 會自動讀它；缺紀錄或 `null` 會印 `[注意]`
+- 時段定義見 `docs/TOOLS.md` 出勤補登草稿一節
+
 ### 輸入
 1. `output/weekly_report.json` — 取得 backlog 數據
 2. `week_input.yaml` — 期初/期末剩餘量、值班日、上課日
