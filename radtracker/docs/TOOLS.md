@@ -93,9 +93,24 @@ python xr_value.py --csv csv_input/115*_CL.csv --min-n 15 --json output/xr_value
 從報告時間戳推算每日簽到/簽退草稿，供**人工**輸入「主治醫師刷卡補登作業」網頁。→ 週報 **區段十三**。
 
 ```bash
-python attendance_draft.py --csv csv_input/{week_csv}.csv \
+python attendance_draft.py --csv csv_input/{CL}.csv [csv_input/{YK}.csv] \
+  --from {週一} --to {週日} [--duty-yk 值班日] [--jiali 週六日期] [--off 假日或請假日] \
   --json output/attendance_W{NN}.json --out-csv output/attendance_W{NN}.csv
 ```
+
+**固定班表（2026-12-31 使用者定義；不論有沒有簽報告都算上班）**，日期一律 `YYYY-MM-DD`、可給多個：
+
+| 使用者說法 | 上班時間 | 參數 |
+|---|---|---|
+| 週二至週四（平日） | 08:00–17:00 | 自動；國定假日或請假用 `--off` 排除 |
+| 永康值班（平日） | 當天 17:00 → 隔天 08:00 | `--duty-yk 當天日期` |
+| 永康值班（假日） | 週六 12:00 → 週一 08:00 | `--duty-yk 週六或週日日期` |
+| 週六佳里 | 週六 09:00–12:00 | `--jiali 週六日期` |
+
+- 每日簽到/簽退＝固定班表與簽章推算時段的**外緣**；值班隔天 08:00 前的簽發歸值班那天
+- `punches`（JSON）／「實際打卡」＝把相連的班合併成一進一出，**補登照這個**
+- 週一、週五、沒上班的週末沒有固定班表，仍只看簽章
+- 班後 ≥3hr 才又簽報告會標「班後空檔需確認」；平日國定假日的永康值班時段未定義，會直接報錯，要問使用者
 
 **工作段模型（2026-07-23 使用者定義）**：
 - **深夜視為前一天延續**：`00:00–05:00`（`--night-cutoff 5`）的簽發歸**前一個工作日** → 該日簽退跨日
@@ -106,7 +121,7 @@ python attendance_draft.py --csv csv_input/{week_csv}.csv \
 - **算法**：篩 `reporter_id`(col17) → `report_date`(col13)+`report_time`(col14) 組 datetime → 依**工作日**分組 → 最早−45min＝簽到、最晚+20min＝簽退（`--checkin-buffer`/`--checkout-buffer` 可調）
 - 實例（W29/W30）：07/19(日) 21:59→07/20 02:14 ⇒ 簽到 21:14、**簽退 07/20 02:34**；07/20(一) 自身則乾淨為 09:07–13:47
 - 自動標記：`簽退跨日` / `深夜N筆` / `簽到偏晚需確認`(簽到≥12:00) / `簽到夾到06:00` / `假日` / `僅1筆`
-- ⚠ **已知限制**：只反映「簽報告」時間。當天若上午做臨床/開會/處置而未簽報告，簽到會被低估 → 標「簽到偏晚需確認」由人工補正
+- ⚠ **已知限制**：沒有固定班表的日子只反映「簽報告」時間。當天若上午做臨床/開會/處置而未簽報告，簽到會被低估 → 標「簽到偏晚需確認」由人工補正
 - 件數依 case_id 去重；輸出 console 表格 + JSON + CSV(utf-8-sig)
 - ⚠ **僅產草稿表，不碰網頁、不自動提交**；補登頁 `#DDL_date`/`#txt_HHMM`/`#btnSubmit`，逐筆送出、系統依打卡狀態自動判簽到/簽退；**跨日簽退直接用它自己的日期送出**
 - 註：`exec_date`/`exec_time`(col11/12) 未使用（檢查施作時間≠醫師工作時間）
@@ -179,7 +194,8 @@ python generate_report.py --xlsx csv_input/legacy/radiology_tracker.xlsx --input
    ```
 3c. **跑出勤補登草稿（Section 13）**
    ```bash
-   python attendance_draft.py --csv csv_input/{week_csv}.csv \
+   python attendance_draft.py --csv csv_input/{week_csv}.csv --from {週一} --to {週日} \
+     [--duty-yk 值班日] [--jiali 週六日期] [--off 假日或請假日] \
      --json output/attendance_W{NN}.json --out-csv output/attendance_W{NN}.csv
    ```
 4. **填 GCal 週覆盤 event template**（成長/生活/工作三帳戶）

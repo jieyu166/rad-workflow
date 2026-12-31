@@ -327,14 +327,16 @@ python xr_value.py --csv csv_input/115*_CL.csv --min-n 15 --json output/xr_value
 資料來源：`attendance_draft.py` 產生的 JSON（如 `output/attendance_W{NN}.json`）。
 
 ```bash
-python attendance_draft.py --csv csv_input/{week_csv}.csv \
+python attendance_draft.py --csv csv_input/{week_csv}.csv --from {週一} --to {週日} \
+  [--duty-yk 值班日] [--jiali 週六日期] [--off 假日或請假日] \
   --json output/attendance_W{NN}.json --out-csv output/attendance_W{NN}.csv
 ```
 
 #### 13a. 工作段模型（務必照此，勿改回日曆日）
 
 - **深夜 00:00–05:00 的簽發＝前一工作日的延續** → 併入前一日，該日**簽退跨日**
-- **簽到不早於 06:00**（早上最早開始）；收工通常不超過 04:00
+- **固定班表不論有沒有簽報告都算上班**（2026-12-31）：週二至週四 08:00–17:00、永康值班、佳里週六；時段與參數見 `docs/TOOLS.md`
+- 簽章推算的**簽到不早於 06:00**（早上最早開始）；收工通常不超過 04:00
 - 例：07/19(日) 21:59→07/20 02:14 ⇒ 簽到 21:14、簽退 **07/20 02:34**
 
 #### 13b. 表格欄位（放在報告最下方，方便逐日對照抄寫）
@@ -343,7 +345,8 @@ python attendance_draft.py --csv csv_input/{week_csv}.csv \
 | 工作日 | 週 | 件數 | 最早報告 | 最晚報告 | 簽到 | 簽退 | 時數 | 備註 |
 ```
 
-- 簽到 = 最早報告 −45min（夾在 06:00）；簽退 = 最晚報告 +20min（緩衝可調）
+- 簽到 = 最早報告 −45min（夾在 06:00）；簽退 = 最晚報告 +20min（緩衝可調）；有固定班表時取兩者外緣
+- 表格下方另列 `punches`（相連的班已合併的實際打卡）與合計時數
 - **跨日簽退顯示日期**（如 `07/20 02:34`）
 - 時間欄位用 `JetBrains Mono` 等寬字型並加大，方便照著打字
 - 有備註者整列標黃底提示需人工確認
@@ -352,7 +355,7 @@ python attendance_draft.py --csv csv_input/{week_csv}.csv \
 
 - 「此為草稿，請人工檢視後再補登」
 - 手動流程：`#DDL_date` 選日期 → `#txt_HHMM` 填時間 → 按 `#btnSubmit`；逐筆送出、系統依打卡狀態自動判定簽到/簽退，前端不區分。**跨日簽退用它自己的日期送出**
-- ⚠ **只反映「簽報告」時間**：當天若上午做臨床/開會/處置而未簽報告，簽到會被低估 → 標「簽到偏晚需確認」，請人工補正
+- ⚠ **沒有固定班表的日子只反映「簽報告」時間**：當天若上午做臨床/開會/處置而未簽報告，簽到會被低估 → 標「簽到偏晚需確認」，請人工補正
 
 ---
 
